@@ -28,7 +28,7 @@ export function ray(o,x,z,u,v,limit){
 export class Match{
  constructor(kind,sound){
   this.sound=sound;this.t=0;this.alive=COUNT;this.zone=RADIUS;this.storm=stormInfo(0);this.nextDrop=45;this.spawnTime=0;this.kills=0;this.hay=3;this.hit=0;this.hurt=0;this.ammo=24;this.reload=0;this.note='';this.until=0
-  this.props=[];this.loot=[];this.actors=[];this.shots=[];this.fx=[];this.labels=[]
+  this.props=[];this.pin=null;this.loot=[];this.actors=[];this.shots=[];this.fx=[];this.labels=[]
   this.cells=new Map()
   for(let o of makeIsland())this.addProp(o)
   let spawn=Math.floor(random()*4)*PI/2
@@ -89,6 +89,18 @@ export class Match{
   return this.trace(a,x/d,z/d,d,height(b.x,b.z)+1.25+b.y).limit>=d
  }
  say(msg,d=1.55){this.note=msg;this.until=this.t+d}
+ // Find a walkable destination near a tap, including taps on a roof.
+ mark(x,z,threshold=5){
+  if(this.pin&&hypot(this.pin.x-x,this.pin.z-z)<threshold){this.pin=null;return}
+  for(let r=0;r<=14;r++){
+   for(let j=0;j<(r?24:1);j++){
+    let a=PI*j/12,px=x+r*sin(a),pz=z+r*cos(a)
+    if(hypot(px,pz)<RADIUS-1&&!this.block(px,pz,.65)){
+     this.pin={x:px,z:pz};return
+    }
+   }
+  }
+ }
  build(){
   const a=this.me;if(!this.hay)return this.say('Collect a blue hay pack')
   let across=abs(cos(a.yaw))> .707,x=a.x+sin(a.yaw)*2.6,z=a.z-cos(a.yaw)*2.6,w=across?4.6:.95,d=across?.95:4.6
@@ -111,13 +123,14 @@ export class Match{
   const back=a.respawns>0&&this.t<420
   if(!back)this.alive--
   this.burst(a.x,1,a.z,'#ffffff',17);this.burst(a.x,1.2,a.z,'#ffbd25',16)
+  if(this.lock===a)this.lock=null
   if(!a.id&&!back){this.end=attacker?'Eliminated by '+attacker.name:'Caught in the storm';return}
   this.drop(a.x,a.z,random()>.45?0:1)
   if(back){
    a.respawns--
    let loc=this.freeSpot(this.zone*.91,35)
    Object.assign(a,loc,{hp:a.max,protection:4,cd:a.id?4:0,foe:null,rest:0,think:0,goal:null,vy:0,y:0,boost:0,yaw:atan2(-loc.x,loc.z)})
-   if(!a.id){this.say('BACK IN ACTION  •  '+a.respawns+' REBOOTS LEFT',3);this.ammo=24;this.reload=0;this.hay=max(2,this.hay);this.hurt=0}
+   if(!a.id){this.lock=null;this.say('BACK IN ACTION  •  '+a.respawns+' REBOOTS LEFT',3);this.ammo=24;this.reload=0;this.hay=max(2,this.hay);this.hurt=0}
   }
   if(attacker===this.me){
    this.sound('kill');this.say((back?'KNOCKED OUT  ':'ELIMINATED  ')+a.name.toUpperCase())
@@ -146,7 +159,12 @@ export class Match{
    if(t>0&&t<limit&&abs(x*v-z*u)<.62&&abs(start+t*slope-height(q.x,q.z)-q.y-1.2)<1.1){hit=q;limit=t;prop=null}
   }
   let x=a.x+limit*u,z=a.z+limit*v,y=start+slope*limit-height(x,z)
-  this.shots.push({x:a.x-v*.84,z:a.z+u*.84,y:1.27+a.y,tx:x,tz:z,ty:y,life:.11,mine,boost})
+  // Transform the actual barrel tip using the shooter's pose, not the assisted aim angle.
+  let sn=sin(a.yaw),cs=cos(a.yaw),reach=min(1.28,limit*.85)
+  let mx=a.x+cs*.4+sn*reach,mz=a.z+sn*.4-cs*reach
+  let my=height(a.x,a.z)+1.32+a.y-height(mx,mz)+.05*abs(sin(a.phase))*a.walk
+  a.kick=.105
+  this.shots.push({x:mx,z:mz,y:my,tx:x,tz:z,ty:y,life:.095,mine,boost})
   if(hit||prop)this.burst(x,y,z,hit?'#fff270':'#ffb335',5)
   let damage=mine?(boost?32:22):(hit===this.me?8:6)
   if(hit)this.hurtActor(hit,damage,a)
@@ -218,12 +236,13 @@ export class Match{
   p.vy-=20*dt;p.y=max(floor,p.y+dt*p.vy);if(p.y===floor)p.vy=0
   let speed=(p.kind===1?8.9:7.1)/max(1,hypot(input.right,input.forward)),u=sin(p.yaw),v=cos(p.yaw)
   this.move(p,(v*input.right+u*input.forward)*speed,(u*input.right-v*input.forward)*speed,dt)
+  if(this.pin&&gap(p,this.pin)<3){this.pin=null;this.say('WAYPOINT REACHED')}
   if(this.reload>0&&(this.reload-=dt)<=0){this.ammo=24;this.sound('load')}
   for(let a of this.actors){
    if(a.hp<=0)continue
    a.protection=max(0,a.protection-dt);a.rest+=dt
    if(a.rest>8&&a.hp<a.max&&hypot(a.x,a.z)<this.zone)a.hp=min(a.max,a.hp+dt*(a.id?1.2:4))
-   a.cd-=dt;a.boost=max(0,a.boost-dt);a.flash-=dt
+   a.kick=max(0,(a.kick||0)-dt);a.cd-=dt;a.boost=max(0,a.boost-dt);a.flash-=dt
    if(!a.id){
     this.lock=this.target()
     if(input.fire&&a.cd<=0&&this.ammo)this.fire(a,this.lock)

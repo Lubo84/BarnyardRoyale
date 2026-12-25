@@ -34,7 +34,7 @@ function storm(){
   for(let j=0;j<3;j++){let y=(game.t*1.4+j*3.5)%10.5;f(y,y+.065,'#f8d4ff9e')}
  }
 }
-export function draw(m){
+export function draw(m,showHud=true){
  game=m
  const a=m.me
  u=sin(a.yaw);v=cos(a.yaw)
@@ -47,9 +47,13 @@ export function draw(m){
  for(let q of m.loot){
   let p=project(q.x,.75,q.z)
   if(p.d<2||p.d>66||p.x<0||p.x>W)continue
+  if((q.type===3||p.d<24)&&!m.clear(a,{x:q.x,z:q.z,y:-.52}))continue
   let col=['#ff5155','#c058ff','#2be7ff','#ffdf24'][q.type]
   if(q.type===3){let g=shade(0,p.y-12*p.s,0,p.y,'#ffff5500','#ffcc2077');rect(p.x-.38*p.s,p.y-12*p.s,.76*p.s,12*p.s,g)}
   if(p.d>24)continue
+  if(p.d<12&&p.y>H*.53&&abs(p.x-W*.5)<W*.26){
+   label(['HEALTH','SUPER CORN','HAY','GOLD SUPPLY'][q.type],p.x,p.y+min(p.s*.54,58),14,'white','center',3)
+  }
   let size=p.s*.81,g=c.createRadialGradient(p.x,p.y,.33*size,p.x,p.y,size);g.addColorStop(0,col+'58');g.addColorStop(1,col+'00');oval(p.x,p.y,size,size,g)
  }
  for(let shot of m.shots){
@@ -57,12 +61,14 @@ export function draw(m){
   if(b.d<.25||e.d<.25)continue
   c.globalAlpha=clamp(shot.life*10,0,1)
   let col=shot.mine?shot.boost?'#e978fb':'#ffbd00':'#ff5f26'
-  line(b.x,b.y,e.x,e.y,shot.mine?5:3,col);line(b.x,b.y,e.x,e.y,1.5,'#ffffce')
+  let t=clamp(shot.life/.095,0,1),x=e.x+(b.x-e.x)*t,y=e.y+(b.y-e.y)*t
+  line(x,y,e.x,e.y,shot.mine?4:3,col);line(x,y,e.x,e.y,1.5,'#ffffce')
+  if(t<.48)continue
   oval(b.x,b.y,7,7,col);oval(b.x,b.y,4,4,'#ffffd3')
  }
  c.globalAlpha=1
  for(let q of m.fx){let p=project(q.x,q.y,q.z);if(p.d>1&&q.y>0){let s=min(12,p.s*.11);rect(p.x,p.y,s,s,q.col)}}
- hud(m,a)
+ if(showHud)hud(m,a)
 }
 function label(str,x,y,size=18,col='white',align='center',outline=0,font='Bold'){
  c.textAlign=align;c.textBaseline='middle';c.font=size+'px '+font
@@ -89,11 +95,15 @@ function hud(m,a){
   if(b===m.lock||p.d<16)label(b.name,p.x,p.y-12,15,'white','center',3)
  }
  for(let q of m.labels){let p=project(q.x,q.y,q.z);if(p.d>0)label(q.text,p.x+27,p.y-24,25,gold,'center',4)}
- let lock=m.lock?.hp>0?m.lock:null
+ let lock=m.lock?.hp>0&&!m.lock.protection?m.lock:null
  let aim=lock?project(lock.x,lock.y+1.32,lock.z):project(a.x+u*18,1.25,a.z-v*18)
  c.save();c.translate(aim.x,aim.y)
  if(m.hit>0)c.rotate(PI/4)
- for(let i=0;i<4;i++){c.rotate(PI/2);line(6,0,14,0,5,dark);line(6,0,14,0,3,m.hit>0?'#ff484b':lock?gold:'white')}
+ let spread=(a.kick||0)*43
+ for(let i=0;i<4;i++){c.rotate(PI/2);line(6+spread,0,14+spread,0,5,dark);line(6+spread,0,14+spread,0,3,m.hit>0?'#ff484b':lock?gold:'white')}
+ if(m.reload>0){
+  c.beginPath();c.arc(0,0,23,-PI/2,PI*(1.5-2*m.reload/1.25));c.lineWidth=6;c.strokeStyle=dark;c.stroke();c.lineWidth=3;c.strokeStyle=gold;c.stroke()
+ }
  oval(0,0,2.5,2.5,lock?gold:'white');c.restore()
  c.save();c.translate(X,Y)
  oval(0,0,R+4,R+4,ink);oval(0,0,R+1,R+1,'#fff')
@@ -105,6 +115,7 @@ function hud(m,a){
  for(let p of places){oval(p[0]*k,p[1]*k,2,2,'#46302b')}
  if(m.supply){let p=m.supply;rect(p.x*k-4,p.z*k-4,8,8,ink);rect(p.x*k-3,p.z*k-3,6,6,gold)}
  for(let q of m.actors)if(q.id&&q.hp>0){oval(q.x*k,q.z*k,2.45,2.45,dark);oval(q.x*k,q.z*k,1.8,1.8,'#ff513c')}
+ if(m.pin)marker(m.pin.x*k,m.pin.z*k,5)
  c.translate(a.x*k,a.z*k);c.rotate(a.yaw);poly('#ffffff5e',-19,-29,19,-29,0,0);poly(ink,0,-11,-8,7,0,4,8,7);poly('white',0,-8,-5,5,0,2,5,5);c.restore()
  let left=document.getElementById('pause').offsetLeft,top=document.getElementById('pause').offsetTop
  c.save();c.translate(left+52,top);c.scale(unit,unit)
@@ -131,9 +142,9 @@ function hud(m,a){
  let lives=m.t<420?a.respawns:0
  let place=nearest(a.x,a.z)[2].toUpperCase()
  let status=outside?'RUN TO SAFETY':m.storm.moving?'STORM CLOSING':'STORM IN '+clock(m.storm.wait)
- let y=top+(touch?91:52)
+ let y=touch?by+55:top+52
  label(lives?lives+' REBOOTS   •   '+clock(420-m.t):'FINAL LIFE',bx,y,small?14:17,lives?'#88edff':'#ffdf44','left',3)
- let ty=W>630?top+18:max(145,top+118)
+ let ty=W>630?top+18:max(145,top+128)
  if(W>630){
   rect(W/2-117,ty-17,234,36,outside?'#c92641':ink,8)
   label(clock(LIMIT-m.t),W/2-76,ty,21,gold);label(status,W/2+32,ty,17,'white')
@@ -143,18 +154,42 @@ function hud(m,a){
   label(place,W/2,ty+23,16,'white','center',4)
  }
  if(m.until>m.t)label(m.note,W*.5,H*.65,small?min(16,W/24):23,gold,'center',4)
- else if(m.t<4.2)label(touch?'Drag to aim  •  Hold to fire':'LAST ANIMAL STANDING',W*.5,H*.24,small?17:24,'white','center',4)
+ else if(touch&&m.t<4.2)label('Swipe to aim  •  Hold to fire',W*.5,H*.74,15,'white','center',3)
+ if(m.pin&&!outside){
+  let dir=wrap(angle(a,m.pin)-a.yaw)
+  let edge=max(0,min(W*.32,W/2-R*2-68,W/2-(touch?245:80))),px=W/2+clamp(dir*1.45,-1,1)*edge
+  let py=ty+(W>630?67:51),range=Math.round(hypot(m.pin.x-a.x,m.pin.z-a.z))
+  rect(px-37,py-12,74,25,ink,8)
+  c.save();c.translate(px-22,py);c.rotate(dir)
+  poly(cyan,0,-9,-7,6,0,3,7,6);c.restore()
+  label(range+' m',px+9,py,15,cyan)
+ }
  if(outside){
   let dir=angle(a,{x:0,z:0})-a.yaw
   c.save();c.translate(W/2,H*.56);c.rotate(dir);poly(gold,0,-34,-13,-12,0,-16,13,-12);c.restore()
  }
 }
 function namesCaps(i){return ['HAMISH','ROCCO','ANGUS'][i]}
+const cyan='#56f7ff'
+function marker(x,y,r){
+ for(let color of [dark,cyan]){
+  poly(color,x,y-r,x+r,y,x,y+r,x-r,y);r-=2
+ }
+}
+function mapSize(){return min(W-16,H-132,680)}
+function mapCentre(){return H*.5-36}
+export function mapTap(m,x,y){
+ let k=mapSize()/512
+ x=(x-W/2)/k;y=(y-mapCentre())/k
+ if(hypot(x,y)>256)return false
+ m.mark(x,y,16/k)
+ return true
+}
 export function atlas(m){
- let size=min(W-16,H-116,680),k=size/512
+ let size=mapSize(),k=size/512
  c.save()
  rect(0,0,W,H,'#04142ad9')
- c.translate(W/2,H*.5-15)
+ c.translate(W/2,mapCentre())
  c.beginPath();c.arc(0,0,size/2,0,PI*2);c.clip()
  c.drawImage(mapImage(),-size/2,-size/2,size,size)
  c.fillStyle='#53218bad';c.beginPath();c.rect(-size/2,-size/2,size,size);c.arc(0,0,m.zone*k,0,PI*2);c.fill('evenodd')
@@ -164,8 +199,14 @@ export function atlas(m){
   oval(b.x*k,b.z*k,4.1,4.1,dark);oval(b.x*k,b.z*k,2.75,2.75,'#ff4f40')
  }
  for(let l of m.loot)if(l.type===3){rect(l.x*k-5,l.z*k-5,10,10,dark,2);rect(l.x*k-3,l.z*k-3,6,6,gold,1)}
- for(let [x,z,n] of places)label(n.toUpperCase(),x*k,z*k-16,clamp(size/29,12,20),'white','center',3.5)
+ if(m.pin){
+  c.save();c.setLineDash([6,5]);line(m.me.x*k,m.me.z*k,m.pin.x*k,m.pin.z*k,3,cyan);c.restore()
+ }
+ for(let [x,z,n] of places)label(n.toUpperCase(),x*k,z*k-min(16,size*.044),clamp(size/32,9,19),'white','center',3)
+ if(m.pin)marker(m.pin.x*k,m.pin.z*k,10)
  c.translate(m.me.x*k,m.me.z*k);c.rotate(m.me.yaw);poly(dark,0,-17,-11,10,0,6,11,10);poly('#fff',0,-12,-7,6,0,2,7,6)
  c.restore()
- label('YOU   •   RED = RIVALS   •   GOLD = SUPPLIES',W/2,H*.5+size/2+7,min(W/23,17),'white','center',3)
+ label('RED  •  RIVALS       GOLD  •  SUPPLIES',W/2,mapCentre()+size/2+15,min(W/25,15),'white','center',3)
+ let action=document.body.classList.contains('touch')?'TAP':'CLICK'
+ label(m.pin?action+' THE BLUE PIN TO CLEAR':action+' TO MARK A DESTINATION',W/2,mapCentre()+size/2+15+18,min(W/22,17),cyan,'center',3)
 }

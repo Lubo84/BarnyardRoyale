@@ -4,6 +4,12 @@
 
 A solo farmyard battle royale with 39 bots, nine districts and a ten-minute limit. Choose Hamish, Rocco or Angus and try to keep your suit clean.
 
+## The County Fair update · v2.1
+
+Follow the festival arches to find all nine districts. Press **M** or tap the radar, then select a destination. The blue arrow points towards your pin and shows the distance in metres. Select the pin again to clear it. The dotted line shows a bearing, so watch for buildings along the way.
+
+Each district has a different emblem. Look for the crown at the ranch, the apple in the orchard and the snowflake at Frost Mill. Try a three-stop run before the storm reaches you.
+
 ## Playtesting
 
 After a round, pick one change to test in the next version. Include the agent, what happened and the build number so the next test can check the same thing. Keep player feedback in a private message.

@@ -2,9 +2,10 @@ import {notes} from './notes.js'
 import {ready,prepare} from './render.js'
 import {clock} from './match.js'
 import {Match,names,perks} from './match.js'
-import {setup,resize,draw,atlas} from './world.js'
+import {setup,resize,draw,atlas,mapTap} from './world.js'
 const $=id=>document.getElementById(id)
 let match,mode='home',agent=0,wins=0,sound=true,audio,keys={},last,fire=false,stick=null,look=null,moveX=0,moveY=0,tap=false,jump=false
+let fireId=null
 let touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch)
 setup($('game'));resize()
@@ -35,7 +36,7 @@ cards.forEach((b,i)=>{
  b.title=names[i]+' • '+perks[i]
  b.onclick=()=>{agent=i;unlock();fx('select');cards.forEach((n,j)=>n.setAttribute('aria-pressed',i===j));document.querySelector('.label').textContent=names[i].toUpperCase()+'  •  '+perks[i].toUpperCase()}
 })
-function resetControls(){fire=jump=tap=false;keys={};look=stick=null;moveX=moveY=0;$('stick').firstElementChild.style.transform='';$('stick').style.cssText=''}
+function resetControls(){fireId=null;fire=jump=tap=false;keys={};look=stick=null;moveX=moveY=0;$('stick').firstElementChild.style.transform='';$('stick').style.cssText=''}
 function state(next){
  mode=next;resetControls()
  $('home').hidden=next!=='home'&&next!=='guide'
@@ -65,7 +66,7 @@ function lobby(){state('home');refresh()}
 function controls(){
  return (touch?'<div><b>Move</b>Left thumb</div><div><b>Aim</b>Swipe on the right</div><div><b>Fire</b>Hold the crosshair button</div><div><b>Jump / Build</b>Arrow / Hay buttons</div><div><b>Map</b>Tap the radar</div>':'<div><b>Move</b>W A S D</div><div><b>Aim</b>Mouse or ← →</div><div><b>Fire</b>Hold click or F</div><div><b>Jump / Build</b>Space / Q</div><div><b>Pause</b>P or Esc</div><div><b>Map</b>M</div>')
 }
-$('guide').onclick=()=>{state('guide');menu('SOLO   /   40 AGENTS','HOW TO PLAY','Outlast 39 bots in 10 minutes. Stay in the circle. Three reboots are available until the last 3 minutes.'+controls()+'<p>Gold crates refill health, super corn and hay. At time up, KOs win. Health and distance to the centre break ties.</p>','PLAY SOLO',start,'BACK',lobby)}
+$('guide').onclick=()=>{state('guide');menu('SOLO   /   40 AGENTS','HOW TO PLAY','Outlast 39 bots in 10 minutes. Stay in the circle. Three reboots are available until the last 3 minutes.'+controls()+'<p>Gold crates refill health, super corn and hay. Select a destination on the map to set a waypoint. At time up, KOs win. Health and distance to the centre break ties.</p>','PLAY SOLO',start,'BACK',lobby)}
 function lock(){
  if(!touch&&$('playfield').requestPointerLock)try{$('playfield').requestPointerLock()?.catch(()=>{})}catch{}
 }
@@ -78,9 +79,13 @@ function start(){
  if(!loaded){$('start').textContent='LOADING…';ready.then(()=>{$('start').textContent='PLAY SOLO';start()});return}
  match=new Match(agent,fx);prepare(match);resume();last=performance.now();fx('select')
 }
+$('game').addEventListener('click',e=>{
+ if(mode!=='map'||!mapTap(match,e.clientX,e.clientY))return
+ fx('select');redraw();atlas(match)
+})
 function showMap(){
  if(mode!=='running')return
- state('map');atlas(match)
+ state('map');redraw();atlas(match)
 }
 $('map').onclick=showMap;$('back').onclick=resume
 function pause(){
@@ -127,7 +132,7 @@ field.addEventListener('pointerdown',e=>{
   stick={x:e.clientX,y:e.clientY,id:e.pointerId}
   $('stick').style.left=e.clientX-58+'px';$('stick').style.top=e.clientY-58+'px'
  }else{
-  if(!touch||e.target.closest('#blast')){fire=true;tap=true}
+  if(!touch||e.target.closest('#blast')){fire=true;tap=true;fireId=e.pointerId}
   look={x:e.clientX,id:e.pointerId}
  }
 })
@@ -143,15 +148,19 @@ field.addEventListener('pointermove',e=>{
 })
 function release(e){
  if(e.pointerId===stick?.id){stick=null;moveX=moveY=0;$('stick').style.cssText='';$('stick').firstElementChild.style.transform=''}
- if(e.pointerId===look?.id||e.pointerType==='mouse'){fire=false;look=null}
+ if(e.pointerId===look?.id)look=null
+ if(e.pointerId===fireId||e.pointerType==='mouse'){fire=false;fireId=null}
 }
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release)
-function redraw(){draw(match);$('qty').textContent=match.hay}
+function redraw(){draw(match,mode!=='map');if($('qty').textContent!==String(match.hay))$('qty').textContent=match.hay}
 window.addEventListener('resize',()=>{resize();if(match){redraw();if(mode==='map')atlas(match)}})
 function frame(t){
  requestAnimationFrame(frame)
  if(mode!=='running')return
  let dt=Math.max(0,(t-last)*.001);last=Math.max(last,t)
+ // Don't fast-forward through a suspended tab or lose a tap on a zero-time frame.
+ if(dt>1.5){pause();return}
+ if(!dt)return
  const k=name=>keys[name]?1:0
  const input={right:moveX+k('KeyD')-k('KeyA'),forward:moveY+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),turn:k('ArrowRight')-k('ArrowLeft'),jump,fire:fire||tap||keys.KeyF}
  while(dt>0&&!match.end){let h=Math.min(1/30,dt);match.step(h,input);input.jump=false;dt-=h}

@@ -112,11 +112,11 @@ function farm(type,t,far){
    box(0,y,0,w,h-.05,d,0xeaaa2e)
    for(let j of [-1,1])box(w*.29*j,y,0,.125,h,d+.05,0x93592d)
    if(!far){
-    for(let j=0;j<21;j++){
+    for(let j=0;j<10;j++){
      let x=sin(j*17)*w*.395,b=cos(j*24)*h*.44
      box(x,y+b,0,.35+.28*cos(j*19),.054,d+.018,j%2?0xffd24d:0xcd8125,sin(j)*.16)
     }
-    for(let j of [-1,1])for(let k=0;k<7;k++)box(j*w*.5,y+sin(k*14)*h*.39,cos(9*k)*d*.3,.05,.1,d*.35,0xffc545)
+    for(let j of [-1,1])for(let k=0;k<4;k++)box(j*w*.5,y+sin(k*14)*h*.39,cos(9*k)*d*.3,.05,.1,d*.35,0xffc545)
    }
   }
  }else if(type==='fence'){
@@ -144,19 +144,36 @@ function nature(type,t,far,seed){
  }
  const colors=[[0x479937,0x88bc28,0xb7de37],[0xce4422,0xff7624,0xffb724],[0x29884a,0x67ae39,0xaacc28],[0x155648,0x1d8853,0x45aa54],[0x489323,0x7eb82a,0xc2d42a]][t]
  s.tube([0,-.65,0],[.11,5.4,0],.64,.25,0x804527,7)
- if(t===3){for(let j=0;j<4;j++)s.tube([0,1.65+1.5*j,0],[0,5.8+1.5*j,0],2.86-j*.42,0,colors[min(j,2)],9);return s}
- if(far){s.ball(0,5.69,0,3.9,3.08,3.9,colors[1],6,0,.12);return s}
- for(let j=0;j<7;j++){
-  let a=j*tau/7,x=cos(a)*2.3,z=sin(a)*2.3,y=4.65+r()*1.63
+ if(t===3){
+  for(let j=0;j<4;j++){
+   let start=1.65+1.5*j,r=2.86-j*.42
+   s.tube([0,start,0],[0,start+3.95,0],r,0,colors[min(j,2)],9)
+   let cap=0xc9f1ef
+   if(!far||j>=2)for(let k=0;k<9;k++){
+    const edge=a=>{
+     let h=.57+.51*cos(a*4.18879+j),w=r*(1.05-h/4.15)
+     return [w*sin(a*tau/9),start+h,w*cos(a*tau/9)]
+    }
+    s.quad(edge(k),edge(k+1),[0,start+4.15,0],null,cap)
+   }
+  }
+  return s
+ }
+ if(far){
+  s.ball(0,5.22,0,4,2.49,4,colors[0],7,0,.12)
+  s.ball(0,6.78,0,3.28,2.52,3.36,colors[2],7,0,.1);return s
+ }
+ for(let j=0;j<6;j++){
+  let a=j*tau/6,x=cos(a)*2.3,z=sin(a)*2.3,y=4.65+r()*1.63
   s.tube([0,1.64+r()*1.2,0],[x,y,z],.28,.12,0x78452e,6)
   s.tube([0,1.38,0],[x*.5,-.38,z*.5],.43,.21,wood,5)
   s.ball(x,y,z,1.98,1.81,1.92,colors[j%2],7,0,.13)
   s.ball(x*.88,y+1.15,z*.92,1.72,1.38,1.71,colors[1+j%2],6,0,.11)
  }
  s.ball(0,6.96,0,2.52,2.32,2.5,colors[2],8,0,.13)
- for(let i=0;i<29;i++){
+ for(let i=0;i<17;i++){
   let a=r()*tau,rad=3.39+r()*.48,y=4.84+r()*2.29
-  if(t===4&&i%3===1)s.ball(sin(a)*rad,y-1.2,cos(a)*rad,.185,.205,.18,0xef3420,6)
+  if(t===4&&i%2===1)s.ball(sin(a)*rad,y-1.2,cos(a)*rad,.27,.31,.26,0xff2432,6)
   else s.ball(sin(a)*rad,y,cos(a)*rad,.59,.49,.7,colors[y>6?2:1],5)
  }
  return s
@@ -167,9 +184,10 @@ export function prop(o,far){
  if(o.type==='hay')t=+(o.h>2)
  return farm(o.type,t,far)
 }
-export function pack(type){
+export function pack(type,far=false){
  const s=new Shape(),box=s.box.bind(s),col=[0xf74549,0xaf4afb,0x1bcbf0,0xffb920][type]
  box(0,0,0,.84,.62,.64,type===0?cream:col)
+ if(far)return s
  for(let t of [-1,1]){
   box(t*.36,0,0,.074,.66,.67,type===0?col:ink)
   if(!type){box(0,0,.329*t,.42,.12,.03,col);box(0,0,.33*t,.12,.42,.03,col)}
@@ -181,13 +199,13 @@ export function pack(type){
 }
 export function grassPatch(seed){
  let r=seedRandom(751+seed),s=new Shape()
- for(let i=0;i<196;i++){
+ for(let i=0;i<126;i++){
   let x=r()*5,z=r()*5,flower=i%23===2
   for(let j=0;j<3;j++){
-   let h=.055+r()*.225,w=.023+r()*.033,dx=x+j*.048
+   let h=.055+r()*.19,w=.035+r()*.04,dx=x+j*.048
    let k=s.point([dx-w,-.15,z],[0,1,0],0x63851e)
    s.point([dx+w,-.15,z],[0,1,0],0x668e1e)
-   s.point([dx+.17*(j-1),h,z+r()*.17],[0,1,0],i%3===0?0x659e14:0x93c22a)
+   s.point([dx+.17*(j-1),h,z+r()*.17],[0,1,0],i%3===0?0x50811f:0x739d29)
    s.i.push(k,k+1,k+2)
   }
   if(flower)s.ball(x,.221,z,.068,.045,.068,i%2?0xffd536:0xfff6d7,4)
@@ -198,6 +216,16 @@ export function suit(k,part,low=false,power=false){
  let s=new Shape(),ball=(x,y,z,w,h,d,col,n=12,tilt)=>s.ball(x,y,z,w,h,d,col,low?6:n,tilt),tube=(a,b,r,R,c,n=12)=>s.tube(a,b,r,R,c,low?6:n),box=s.box.bind(s)
  let jacket=[0x283764,0x911e3a,0x35334c][k],lapel=[0x485886,0xc63548,0x565572][k],trouser=[0x1e294b,0x541327,0x26263a][k],tie=[0xe91c36,ink,gold][k]
  let fur=[0xff9383,0xfff3d7,0xfff3d7][k],hand=[0xf48a79,0xffac25,0x292539][k],black=0x0b0d20
+ // Distant agents retain animated legs, head and weapon with a much simpler suit.
+ if(low&&part==='body'){
+  tube([0,.74,0],[0,1.32,0],.29,.36,jacket)
+  for(let j of [-1,1]){
+   tube([.31*j,1.24,0],[.42*j,1.04,-.22],.14,.11,jacket)
+   tube([.42*j,1.04,-.22],[.36,1.23,-.61],.1,.08,jacket)
+  }
+  box(0,1.14,-.32,.08,.33,.042,tie)
+  return s
+ }
  if(part==='leg'){
   tube([0,0,0],[0,-.35,.01],.122,.093,trouser)
   ball(0,-.346,0,.095,.12,.097,trouser)
@@ -223,18 +251,28 @@ export function suit(k,part,low=false,power=false){
   box(0,1.197,-.299,.056,.259,.018,tie);box(0,1.294,-.323,.077,.077,.025,tie,PI/4)
   box(0,1.171,-.328,.071,.017,.018,gold)
   // Tailoring, back seam and shoulder holster
+  if(!low){
+   for(let i=-4;i<=4;i++){
+    const x=i*.05,z=Math.sqrt(.28**2-x*x)
+    tube([x,.777,z],[x,1.23,z*.98],.0027,.0027,lapel,4)
+   }
+   for(let j of [-1,1]){
+    box(j*.171,1.307,.195,.23,.073,.075,lapel,-.15*j)
+    ball(j*.242,1.312,.236,.023,.023,.014,gold,7)
+   }
+  }
   tube([0,.76,.279],[0,1.27,.277],.005,.005,trouser,5)
   box(.015,1.085,.269,.08,.806,.039,0x4c2823,-.88)
   box(.063,1.135,.296,.089,.093,.025,gold,-.88);box(.063,1.135,.312,.051,.061,.02,0x5b3027,-.88)
   box(-.204,.914,.24,.19,.176,.158,0x80412c);box(-.204,.963,.32,.199,.086,.043,0xc36c35)
   ball(-.204,.954,.351,.023,.02,.01,gold,8)
-  if(!k){
+  if(!k&&!low){
    for(let i=0;i<18;i++){
     let a=i*.46
     ball(sin(a)*.069,.728+cos(a)*.069,.249+i*.005,.022,.022,.023,0xff867c,7)
    }
   }else if(k===1)for(let j=-1;j<=1;j++)ball(.08*j,.787,.25,.09,.179,.103,j===0?0x35a189:0x156880,10,j*.56)
-  else tube([0,.81,.22],[0,.532,.32],.028,.022,cream)
+  else if(k===2)tube([0,.81,.22],[0,.532,.32],.028,.022,cream)
   // Raised two-handed stance
   for(let j of [-1,1]){
    let shoulder=[j*.32,1.27,0],elbow=[j*.438,1.039,-.185],wrist=j===1?[.391,1.22,-.531]:[.297,1.19,-.734]
@@ -251,9 +289,9 @@ export function suit(k,part,low=false,power=false){
   box(.4,1.265,-.187,.213,.237,.47,green)
   box(.407,1.34,-.482,.233,.23,.32,gold)
   tube([.4,1.32,-.56],[.4,1.32,-1.15],.149,.126,0xf6a525)
-  if(!low)for(let i=0;i<8;i++)for(let j=0;j<9;j++){
+  if(!low)for(let i=0;i<7;i++)for(let j=0;j<8;j++){
    let r=.13-.002*j
-   ball(.4+cos(i*PI/4)*r,1.32+sin(i*PI/4)*r,-.62-j*.058,.055,.056,.033,0xffcf28,6)
+   ball(.4+cos(i*tau/7)*r,1.32+sin(i*tau/7)*r,-.62-j*.067,.056,.058,.036,0xffcf28,5)
   }
   for(let j of [-1,1])tube([.4+.093*j,1.254,-.49],[.4+.127*j,1.35,-.937],.096,.012,green)
   tube([.4,1.32,-1.12],[.4,1.32,-1.28],.13,.103,ink)
@@ -299,6 +337,67 @@ export function suit(k,part,low=false,power=false){
    ball(j*(w+.021),.053,.041,.018,.021,.041,gold,7)
   }
   box(0,.061,-.321,.15,.045,.045,black)
+ }
+ return s
+}
+
+// Small, reversible silhouettes readable from either side of the approach.
+export function gateway({id,left,right,ground}){
+ const s=new Shape(),box=s.box.bind(s),tube=s.tube.bind(s),ball=s.ball.bind(s)
+ const enamel=[0x195197,0xef7827,0x28a1b6,0x297cae,0xba2543,0x71255b,0x128588,0x187564,0x812d96][id]
+ for(let j of [-1,1]){
+  let foot=(j<0?left:right)-ground
+  tube([7*j,foot-.25,0],[7*j,6.4,0],.52,.36,wood,8)
+  tube([7*j,4,0],[5*j,5.6,0],.17,.17,wood,6)
+  for(let h of [4,5.8,6.3])box(7*j,h,0,.85,.18,.85,gold)
+ }
+ box(0,5.79,0,14.6,.52,.44,ink)
+ box(0,5.84,0,14.8,.35,.48,enamel)
+ box(0,6.1,0,14.7,.12,.53,cream)
+ for(let i=-6;i<=6;i++){
+  if(!i)continue
+  const y=5.52-.62*sin((Math.abs(i)-.5)*PI/6)
+  tube([i-.5,5.51-.62*sin((Math.abs(i-.5)-.5)*PI/6),0],[i+.5,5.51-.62*sin((Math.abs(i+.5)-.5)*PI/6),0],.044,.044,ink,4)
+  for(let side of [-1,1])s.quad([i-.41,y,side*.02],[i+.41,y,side*.02],[i,y-.82,side*.02],null,[enamel,gold,cream][Math.abs(i)%3],[0,.2,side])
+ }
+ // Brass ring with an enamel back.
+ tube([0,6.32,-.34],[0,6.32,.34],1.92,1.92,gold,20)
+ tube([0,6.32,-.37],[0,6.32,.37],1.73,1.73,ink,20)
+ for(let j of [-1,1]){
+  for(let n=0;n<3;n++)box(j*(2.38+.55*n),6.32,0,.57,1.18-.31*n,.29,n===1?cream:gold,-j*.31)
+ }
+ const white=0xfdf8d5,leaf=0x86da3e
+ if(id===0){ // prize crown
+  box(0,5.61,0,2.03,.36,1,gold)
+  for(let j=-1;j<=1;j++){
+   box(.72*j,6.28,0,.62,1.28,1,gold,-.39*j)
+   ball(.99*j,j?6.91:7.22,0,.22,.22,.6,white,7)
+  }
+  box(0,6.17,0,.51,.51,1.18,0xdb2745,PI/4)
+ }else if(id===1){ // honey bee
+  for(let j of [-1,1])ball(.52*j,6.93,0,.45,.65,.58,white,8,-.65*j)
+  ball(0,6.12,0,1.31,.72,.86,gold,12)
+  for(let j of [-1,1])ball(.46*j,6.12,0,.27,.74,.86,ink,10)
+ }else if(id===2||id===7){ // blue creek waves or a stand of pines
+  for(let i=-1;i<=1;i++)for(let j=0;j<2;j++){
+   if(id===2)box(i*.72,6+.29*(i%2)+j*.67,0,.82,.28,1,j?white:0x49cdeb,i===0?-.4:.4)
+   else tube([i*.73,5.46+j*.68,0],[i*.73,6.87+j*.66-Math.abs(i)*.44,0],.69-j*.09,0,j?leaf:0x24c986,7)
+  }
+ }else if(id===3||id===6){
+  for(let j=0;j<6;j++){
+   let a=j*PI/3
+   if(id===3){
+    box(0,6.32,0,.21,2.75,.94,white,a)
+    box(-sin(a)*1.04,6.32+cos(a)*1.04,0,.47,.47,.95,0x59eaff,a+PI/4)
+   }else ball(sin(a)*.79,6.32+cos(a)*.79,0,.47,.72,.62,white,8,-a)
+  }
+  ball(0,6.32,0,.59,.59,.87,id===3?0x59eaff:gold,10)
+ }else{
+  let fruit=id===4?0xf52a3c:id===5?0xff8117:0xb031ba
+  tube([0,6.63,0],[.26,7.59,0],.15,.1,wood)
+  ball(-.35,7.31,0,.58,.24,.6,leaf,9,-.4)
+  for(let i=-1;i<=1;i++)ball(i*.52,6.11,0,.68,.99-.17*Math.abs(i),.89-.2*Math.abs(i),fruit,10)
+  for(let j of [-1,1])ball(-.57,6.5,j*.65,.14,.23,.13,white,6,-.38)
  }
  return s
 }

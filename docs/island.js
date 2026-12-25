@@ -41,3 +41,14 @@ export function makeIsland(){
  }
  return props
 }
+
+// Festival arches span the two existing trees at each district entrance.
+// Their clearance exceeds the highest normal jump, so the lanes stay open.
+export const arches=places.map(([x,z,name,t],id)=>{
+ const yaw=x===0&&z===0?0:Math.round(Math.atan2(-x,z)/(PI/2))*PI/2
+ const [dx,dz]=rotation(0,14,yaw)
+ const [rx,rz]=rotation(7,0,yaw)
+ x+=dx;z+=dz
+ const left=height(x-rx,z-rz),right=height(x+rx,z+rz)
+ return {x,z,yaw,id,t,ground:Math.max(left,right,height(x,z)),left,right}
+})

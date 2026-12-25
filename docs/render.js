@@ -1,15 +1,15 @@
 import {hardware} from './gpu.js'
 let gpu=null
 if(typeof WebGL2RenderingContext!=='undefined')try{gpu=hardware()}catch{}
-import {height,places,seedRandom} from './island.js'
-import {Shape,suit,pack,prop,grassPatch} from './models.js'
+import {height,places,seedRandom,arches} from './island.js'
+import {Shape,suit,pack,prop,grassPatch,gateway} from './models.js'
 import {ray} from './match.js'
 let cost=0,frames=0,budget=700000,wasm,at,world=null,frame,meshCache=new Map(),chunks=[],plane=document.createElement('canvas'),ctx=plane.getContext('2d'),sky=new Image(),land
 sky.src='sky.webp'
 let {cos,sin,hypot,min,max,abs,PI,floor}=Math
 export const ready=gpu?Promise.resolve():fetch('./pasture.wasm').then(r=>r.arrayBuffer()).then(bytes=>WebAssembly.instantiate(bytes)).then(({instance})=>{
  wasm=instance.exports;at=wasm.base()
- wasm.memory.grow(300)
+ wasm.memory.grow(200)
 })
 function push(key,s){
  if(gpu){let info=gpu.upload(s);meshCache.set(key,info);return info}
@@ -29,10 +29,10 @@ function colourMap(m){
  let canvas=document.createElement('canvas');canvas.width=canvas.height=4096
  let c=canvas.getContext('2d',{willReadFrequently:true}),r=seedRandom(7911)
  c.translate(2048,2048);c.scale(8,8)
- c.fillStyle='#8ec539';c.fillRect(-256,-256,512,512)
+ c.fillStyle='#7bbd48';c.fillRect(-256,-256,512,512)
  for(let [x,z,_,t] of places){
   let g=c.createRadialGradient(x,z,8,x,z,106)
-  g.addColorStop(0,['#c4d640','#e2ad45','#93b64c','#60ac83','#89cc40'][t]);g.addColorStop(1,'#93cf3800')
+  g.addColorStop(0,['#c3cc48','#d59843','#86bd47','#62b3a1','#7dbd32'][t]);g.addColorStop(1,'#93cf3800')
   c.fillStyle=g;c.fillRect(x-107,z-107,214,214)
  }
  for(let i=0;i<20000;i++){
@@ -46,7 +46,25 @@ function colourMap(m){
   for(let a=0;a<4;a++){c.moveTo(0,-225);c.lineTo(0,0);c.rotate(PI/2)}
   c.stroke()
  }
- for(let i=0;i<100000;i++){
+ // Bake irregular shoulders, wheel tracks, field furrows and contact shade once.
+ for(let a of arches){
+  c.save();c.translate(a.x,a.z);c.rotate(a.yaw)
+  for(let j of [-1,1]){
+   c.fillStyle=['#f3ba4470','#ba631d60','#49711a66','#d6f7fd88','#31632566'][a.t]
+   for(let n=0;n<12;n++)c.fillRect(j*(5+n*.71)-.25,7,.52,8+r()*5)
+  }
+  c.restore()
+  c.strokeStyle='#28214255';c.lineWidth=.55;c.beginPath()
+  for(let j of [-1,1])c.lineTo(a.x+j*7*cos(a.yaw)+4,a.z+j*7*sin(a.yaw)-2.8)
+  c.stroke()
+ }
+ for(let i=0;i<6600;i++){
+  let a=r()*tau,d=r()*456-228,k=(r()-.5)*1.1,b=(i%2?1:-1)*(2.88+k)
+  let x=i%3===0?sin(a)*(150+b):i%3===1?d:b,z=i%3===0?cos(a)*(150+b):i%3===1?b:d
+  c.fillStyle=k>0?'#59823158':'#e7b55e70'
+  c.fillRect(x,z,r()*.56+.06,r()*.55+.11)
+ }
+ for(let i=0;i<56000;i++){
   let x=r()*512-256,z=r()*512-256
   if(i<15000){let a=r()*tau,y=r()*420-210,b=(r()-.5)*6.7
    if(i%3===0){x=sin(a)*(150+b);z=cos(a)*(150+b)}
@@ -64,7 +82,7 @@ function colourMap(m){
    let g=c.createRadialGradient(0,0,0,0,0,2.16)
    g.addColorStop(0,'#14272ead');g.addColorStop(1,'#40513700');c.fillStyle=g;c.fillRect(-2.2,-2.2,4.4,4.4)
   }else{
-   c.fillStyle='#29203955';c.beginPath();c.moveTo(-w/2,d/2);c.lineTo(w/2,d/2);c.lineTo(w/2+h*.69,d/2-h*.48);c.lineTo(w/2+h*.69,-d/2-h*.48);c.lineTo(-w/2+h*.69,-d/2-h*.48);c.lineTo(-w/2,-d/2);c.fill()
+   c.fillStyle='#26214366';c.beginPath();c.moveTo(-w/2,d/2);c.lineTo(w/2,d/2);c.lineTo(w/2+h*.69,d/2-h*.48);c.lineTo(w/2+h*.69,-d/2-h*.48);c.lineTo(-w/2+h*.69,-d/2-h*.48);c.lineTo(-w/2,-d/2);c.fill()
    c.fillStyle='#442b3630';c.fillRect(-w/2-.21,-d/2-.18,w+.52,d+.52)
   }
   c.restore()
@@ -84,6 +102,30 @@ function colourMap(m){
  for(let i=0;i<grain.length;i++)grain[i]=r()*160+70*sin(i*.15)*sin((i>>9)*.43)+55
 }
 const tau=PI*2
+const clippedKick=t=>max(0,t||0)*.62
+// A coarse interior with exactly the same boundary vertices as a near patch.
+// Edge fans keep neighbouring levels connected without skirts or T-junctions.
+function distantGround(src){
+ const mesh=new Shape(),index=new Map()
+ function point(i,j){
+  const key=i*17+j
+  if(!index.has(key)){
+   index.set(key,mesh.v.length/9)
+   for(let n=0;n<9;n++)mesh.v.push(src.v[key*9+n])
+  }
+  return index.get(key)
+ }
+ for(let i=0;i<16;i+=4)for(let j=0;j<16;j+=4){
+  const mid=point(i+2,j+2)
+  function side(x,z,dx,dz,edge){
+   const step=edge?1:4
+   for(let a=0;a<4;a+=step)mesh.i.push(mid,point(x+a*dx,z+a*dz),point(x+(a+step)*dx,z+(a+step)*dz))
+  }
+  side(i,j,0,1,i===0);side(i,j+4,1,0,j===12)
+  side(i+4,j+4,0,-1,i===12);side(i+4,j,-1,0,j===0)
+ }
+ return mesh
+}
 function build(m){
  colourMap(m)
  for(let x=-288;x<288;x+=32)for(let z=-288;z<288;z+=32){
@@ -96,10 +138,11 @@ function build(m){
    shape.v.push(xx,y,zz,0,0,0,lum,0,0)
    if(i<16&&j<16){let k=i*17+j;shape.i.push(k,k+1,k+17,k+1,k+17,k+18)}
   }
-  chunks.push({x:x+16,z:z+16,ptr:push('ground'+x+','+z,shape)})
+  let key='ground'+x+','+z
+  chunks.push({x:x+16,z:z+16,ptr:push(key,shape),far:push(key+'far',distantGround(shape))})
  }
  for(let i=0;i<5;i++)push('grass'+i,grassPatch(i))
- let s=new Shape();s.ball(0,.02,0,.591,.046,.42,0x445637,10);push('shadow',s)
+ let s=new Shape();s.ball(0,.02,0,.49,.055,.36,0x455039,8);push('shadow',s)
  world=true
 }
 export function mapImage(){return land}
@@ -124,7 +167,7 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
  const hero=m.me
  for(let o of m.props){
   if(!visible(o.x,o.z,o.type==='hay'?3:10,gpu?164:142))continue
-  let {x,z,type,h,ground,seed}=o,d2=(cx-x)**2+(cz-z)**2,far=d2>(gpu?3100:1540)
+  let {x,z,type,h,ground,seed}=o,d2=(cx-x)**2+(cz-z)**2,far=d2>(type==='tree'?29:type==='hay'||type==='wall'?29:44)**2
   if(d2>175**2||o.gone)continue
   if(d2<144&&h>1.2&&ray(o,cx,cz,hero.x-cx,hero.z-cz,1)<1)continue
   let yaw=0,sc=1
@@ -136,36 +179,44 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
   model(data,x,ground,z,yaw,sc)
   if(type==='mill')model(get('rotor',()=>prop({type:'rotor'})),x,ground+10,z+1.11,0,1,0,0,0,m.t*.55)
  }
+ for(let a of arches){
+  if(visible(a.x,a.z,8,120))model(get('gate'+a.id,()=>gateway(a)),a.x,a.ground,a.z,a.yaw)
+ }
  let sx=floor(cx/5),sz=floor(cz/5)
  for(let i=sx-5;i<=sx+5;i++)for(let j=sz-5;j<=sz+5;j++){
   let x=i*5+2.5,z=j*5+2.5
-  if(!visible(x,z,4,gpu?21:16)||abs(x)<3||abs(z)<3||abs(hypot(x,z)-150)<3||hypot(x-cx,z-cz)>21)continue
+  if(!visible(x,z,4,gpu?19:14)||abs(x)<3||abs(z)<3||abs(hypot(x,z)-150)<3||hypot(x-cx,z-cz)>21)continue
   let k=abs(i*17+j*23)%5
   if(!gpu)wasm.slope((height(x+1,z)-height(x-1,z))*.5,(height(x,z+1)-height(x,z-1))*.5)
   model(meshCache.get('grass'+k),x-2.5,height(x,z),z-2.5,0,1,0,3)
  }
  for(let q of m.loot){
-  if(!visible(q.x,q.z,1,80))continue
-  let info=meshCache.get('pack'+q.type)||push('pack'+q.type,pack(q.type))
+  if(!visible(q.x,q.z,1,66))continue
+  let far=(cx-q.x)**2+(cz-q.z)**2>28**2
+  let info=get('pack'+q.type+far,()=>pack(q.type,far))
   model(info,q.x,q.ground+.73+.12*sin(m.t*2.5+q.x),q.z,m.t*1.6,q.type===3?1.5:1)
  }
  for(let b of m.actors){
   if(!b.hp||(!visible(b.x,b.z,1.6,95)&&b!==hero))continue
   let y=height(b.x,b.z),k=b.kind,low=hypot(cx-b.x,cz-b.z)>13
   let stride=b.y>.35?.47:sin(b.phase)*b.walk*.56,bob=abs(stride)*.09
-  let recoil=max(0,b.cd-.06)*(b===hero?.52:.04)
+  let recoil=clippedKick(b.kick)
   let key='actor'+k+low
-  if(gpu&&b!==hero)model(meshCache.get('shadow'),b.x,y,b.z,b.yaw,1,0,2)
+  if(b!==hero)model(meshCache.get('shadow'),b.x,y,b.z,b.yaw,1,0,2)
   function part(name,x,h,z,pitch=0,yaw=b.yaw,power=false){
    const id=key+name+power,info=meshCache.get(id)||push(id,suit(k,name,low,power))
-   model(info,b.x+cos(b.yaw)*x-sin(b.yaw)*z,y+b.y+h+bob,b.z+cos(b.yaw)*z+sin(b.yaw)*x,yaw,1,pitch,0,b.flash>0?72:b.protection>0?28:0)
+   let sway=name==='leg'?0:.021*stride
+   model(info,b.x+cos(b.yaw)*(x+sway)-sin(b.yaw)*z,y+b.y+h+bob,b.z+cos(b.yaw)*z+sin(b.yaw)*(x+sway),yaw,1,pitch,0,b.flash>0?72:b.protection>0?28:0)
   }
   for(let j of [-1,1])part('leg',j*.132,.79,0,j*stride)
-  part('body',0,0,0)
-  part('gun',0,0,recoil,recoil*.55,b.yaw,b.boost>0)
+  part('body',0,0,0,0,b.yaw+.045*stride)
+  part('gun',0,0,recoil*.55,recoil*.55,b.yaw,b.boost>0)
   part('head',0,1.663+.009*sin(m.t*4),-.019,-.046,b.yaw+.11*sin(m.t*1.9)+.089*stride)
  }
- for(let a of chunks)if(visible(a.x,a.z,23,196))model(a.ptr,0,0,0,0,1,0,1)
+ for(let a of chunks)if(visible(a.x,a.z,23,196)){
+  let far=(a.x-cx)**2+(a.z-cz)**2>86**2
+  model(far?a.far:a.ptr,0,0,0,0,1,0,1)
+ }
  if(!gpu)ctx.putImageData(frame,0,0)
  c.fillStyle='#8bdfff';c.fillRect(0,0,W,H)
  if(sky.naturalWidth){
@@ -180,8 +231,8 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
  c.drawImage(gpu?gpu.canvas:plane,0,0,W,H)
  if(!gpu){
   cost+=performance.now()-started
-  if(++frames===45){
-   if(cost/frames>35)budget=max(310000,budget-140000)
+  if(++frames===24){
+   if(cost/frames>33)budget=max(310000,min(w*h,budget)*.76)
    else if(cost/frames<21)budget=min(890000,budget+120000)
    cost=frames=0
   }

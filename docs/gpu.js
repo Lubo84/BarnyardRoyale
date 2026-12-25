@@ -65,15 +65,18 @@ void main(){
   float rim=pow(clamp(1.-abs(dot(n,eye)),0.,1.),3.)*clamp(n.y+.52,0.,1.);
   col+=vec3(1.,.92,.73)*rim*clamp(lit+.54,0.,1.)*.52;
   col+=vec3(1.,.94,.71)*pow(max(0.,dot(n,normalize(eye+sun))),28.)*.105;
-  col+=vec3(.014,.021,.045)+flags.y/255.;
+  // Soft reflected pasture light underneath characters and scenery.
+  col+=vec3(.045,.049,.019)*max(0.,-n.y)+vec3(.014,.021,.045)+flags.y/255.;
  }
- float mist=smoothstep(15.,196.,distanceZ);
- frag=vec4(mix(col,vec3(.58,.81,.95),mist),1.);
+ // Warmer light near the horizon. Retain contrast at combat range.
+ float mist=smoothstep(18.,188.,distanceZ);
+ vec3 air=mix(vec3(.57,.80,.96),vec3(.84,.90,.98),smoothstep(.0,1.,dot(normalize(world-camera),vec3(-.814,0.,.581))));
+ frag=vec4(mix(col,air,mist),1.);
 }`
 // Player position is independent of camera heading and wind time.
 export function hardware(){
  let canvas=document.createElement('canvas')
- let gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'})
+ let gl=canvas.getContext('webgl2',{alpha:true,failIfMajorPerformanceCaveat:true,antialias:true,powerPreference:'high-performance'})
  if(!gl||gl.getParameter(gl.MAX_TEXTURE_SIZE)<4096)return null
  let pr=gl.createProgram()
  for(let [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
