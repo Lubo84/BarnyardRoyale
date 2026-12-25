@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Barnyard Royale</title>
+<meta name="theme-color" content="#071539">
+<link rel="preload" as="image" href="./agents.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="volume" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 8h5l6-5v18l-6-5H2Z"/><path d="M16 8q3 4 0 8m3-11q6 7 0 14"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 8h5l6-5v18l-6-5H2Z"/><path d="m16 9 6 6m0-6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M7 5H2q0 7 6 7m9-7h5q0 7-6 7M12 16v4m-4 1h8"/><path d="M6 3h12q0 13-6 13T6 3" fill="currentColor"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M8 6h8q5 0 6 10 0 6-6 0H8q-6 6-6 0Q3 6 8 6Z"/><path d="M6 11h4m-2-2v4m7-1h.1m2.9-2h.1"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M5 3v18l15-9Z"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path stroke-width="4" d="m5 12 5 5 9-10"/></symbol>
+<symbol id="hay" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM7 5v14M17 5v14M2 12h20"/></symbol>
+<symbol id="jump" viewBox="0 0 24 24"><path d="M12 21V3M5 10l7-7 7 7M3 21h18"/></symbol>
+<symbol id="fire" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+</defs></svg>
+<canvas id="game"></canvas>
+<section id="home">
+<div id="art"></div>
+<div id="rules"><b>40 AGENTS</b> • 10 MIN MAX</div>
+<div class="score"><svg><use href="#trophy"/></svg><span id="wins">0 WINS</span></div>
+<div class="lobby">
+<h1><span>BARNYARD</span><span>ROYALE</span></h1>
+<div class="picker">
+<div class="label">CHOOSE YOUR AGENT</div>
+<div class="cards">
+<button aria-pressed="true" class="pig"><i></i><b>HAMISH</b></button>
+<button aria-pressed="false" class="rooster"><i></i><b>ROCCO</b></button>
+<button aria-pressed="false" class="bull"><i></i><b>ANGUS</b></button>
+</div>
+<button class="action" id="start"><svg><use href="#play"/></svg>PLAY SOLO</button>
+<button class="guide" id="guide"><svg><use href="#pad"/></svg>HOW TO PLAY</button>
+</div></div>
+</section>
+<div id="tools">
+<button aria-label="Sound" aria-pressed="true" id="sound"><svg><use href="#volume"/></svg></button>
+<button aria-label="Full screen" id="expand"><svg><use href="#full"/></svg></button>
+</div>
+<section id="playfield" hidden>
+<button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></svg></button>
+<button id="map" aria-label="Open map" title="Map (M)"></button>
+<div id="touch">
+<div id="stick"><i></i></div>
+<button id="blast" aria-label="Fire"><svg><use href="#fire"/></svg></button>
+<button id="leap" aria-label="Jump"><svg><use href="#jump"/></svg></button>
+<button id="wall" aria-label="Build wall"><svg><use href="#hay"/></svg><b id="qty"></b></button>
+</div>
+</section>
+<button id="back" hidden>BACK TO MATCH</button>
+<section id="modal" hidden><article>
+<div id="eyebrow"></div><h2 id="heading"></h2>
+<div id="info"></div>
+<button id="primary" class="action"></button>
+<button id="secondary" class="guide"></button>
+</article></section>
+<script type="module" src="main.js"></script>
+</body></html>
