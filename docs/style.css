@@ -136,3 +136,4 @@ h1 strong:before,h1 strong:after{content:"";width:.55em;height:.55em;background:
 @media(orientation:landscape){.lobby{top:55.4%;--u:min(1vw,1.47vh)}.score{left:auto;right:calc(max(2.2vw,env(safe-area-inset-right)) + 110px)}}
 @media(orientation:landscape) and (max-height:530px){.lobby{top:56%;--u:1.41vh}}
 @media(orientation:portrait){#rules{top:30%}}
+#info #roomAgent{display:block;color:var(--gold);margin:0 auto 8px;font-size:17px;white-space:pre}

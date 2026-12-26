@@ -69,7 +69,10 @@ function leave(){room?.close();room=null}
 function lobby(){leave();match=null;state('home');refresh()}
 function online(code=''){
  leave();match=null;state('friends')
- menu('2–4 PLAYERS  •  NO BOTS','FRIENDS','<p>First to 7 KOs at Tommy’s Ranch. Pick your agent before joining.</p><input id="joinCode" aria-label="Room code" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="Enter a friend’s room code"><button class="guide" id="join">JOIN ROOM</button><p id="reason" class="error" role="status"></p><small>Share only with friends you trust. Direct connections can reveal your IP address. Keep the host tab open.</small>','CREATE ROOM',()=>connect(''),'BACK',lobby)
+ menu('2–4 PLAYERS  •  NO BOTS','FRIENDS','<p>First to 7 KOs at Tommy’s Ranch. Choose an agent.</p><button class="guide" id="roomAgent"></button><input id="joinCode" aria-label="Room code" autocomplete="off" autocapitalize="characters" maxlength="16" placeholder="Enter a friend’s room code"><button class="guide" id="join">JOIN ROOM</button><p id="reason" class="error" role="status"></p><small>Share only with friends you trust. Direct connections can reveal your IP address. Keep the host tab open.</small>','CREATE ROOM',()=>connect(''),'BACK',lobby)
+ const showAgent=()=>{$('roomAgent').textContent='‹   '+names[agent].toUpperCase()+'   ›  CHANGE AGENT'}
+ showAgent()
+ $('roomAgent').onclick=()=>{cards[(agent+1)%cards.length].click();showAgent()}
  $('joinCode').value=code
  $('join').onclick=()=>{
   let v=roomCode($('joinCode').value)
@@ -84,6 +87,9 @@ function connect(code){
  $('primary').disabled=true
  const session=room=new Room(agent,code,{
   fx,finish,
+  progress(text){
+   if(room===session&&!session.id&&!session.match)$('info').textContent=text
+  },
   play(m){
    match=m;prepare(match);resume();last=performance.now()
   },

@@ -18,8 +18,17 @@ export class Room{
   try{
    await import('./vendor/peerjs.min.js')
    if(this.closed)return
-   const peer=this.peer=new window.Peer(this.host?prefix+this.code:prefix+randomCode(22),{secure:true})
-   this.timeout=setTimeout(()=>this.fail('Connection timed out. Try another network or start a fresh room.'),22000)
+   // Keep PeerJS's standard ICE routes and also try TCP on its TURN relays.
+   const options={secure:true},defaults=window.peerjs.util.defaultConfig
+   if(!options.config){
+    const iceServers=defaults.iceServers.map(s=>{
+     const urls=[s.urls].flat()
+     return {...s,urls:[...urls,...urls.filter(u=>u.startsWith('turn:')&&!u.includes('?')).map(u=>u+'?transport=tcp')]}
+    })
+    options.config={...defaults,iceServers}
+   }
+   const peer=this.peer=new window.Peer(this.host?prefix+this.code:prefix+randomCode(22),options)
+   this.timeout=setTimeout(()=>this.fail(this.found?'Found the host, but the game connection timed out. Keep both games visible. Try switching one player between Wi-Fi and mobile data.':'Connection timed out. Check the room code and ask the host to keep the game open.'),25000)
    peer.on('error',err=>{
     if(this.closed)return
     if(this.host&&this.available&&['peer-unavailable','webrtc'].includes(err.type))return
@@ -33,6 +42,13 @@ export class Room{
     }else{
      const c=peer.connect(prefix+this.code,{reliable:true,serialization:'json',metadata:{v:3,kind:this.kind}})
      this.links=[c]
+     this.ui.progress('Looking for the host…')
+     c.on('iceStateChanged',state=>{
+      if(state==='checking'||state==='connected'||state==='completed'){
+       this.found=true
+       this.ui.progress(state==='checking'?'Found the host. Connecting the two games…':'Joining the Hayloft…')
+      }
+     })
      c.on('open',()=>{this.last=performance.now()})
      c.on('data',d=>{try{this.receive(d)}catch{this.fail('The game versions do not match. Refresh both games.')}})
      c.on('error',()=>this.fail('Could not reach the host. Try another network.'))
