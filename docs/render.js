@@ -2,8 +2,8 @@ import {hardware} from './gpu.js?v=310'
 let gpu=null
 if(typeof WebGL2RenderingContext!=='undefined')try{gpu=hardware()}catch{}
 import {height,places,seedRandom,arches,makeIsland} from './island.js'
-import {Shape,suit,pack,prop,grassPatch,gateway,hopper,propeller,parachute} from './models.js'
-import {ray} from './match.js'
+import {Shape,ute,tyre,suit,pack,prop,grassPatch,gateway,hopper,propeller,parachute} from './models.js?v=320'
+import {ray} from './match.js?v=320'
 let quality='auto',budget=gpu?1120000:365000,previous=0,samples=[],adjustAt=0
 export function setQuality(mode){
  quality=mode;budget=gpu?1120000:365000;previous=0;adjustAt=0;samples.length=0
@@ -255,6 +255,27 @@ export function render(m,W,H,F,hor,cx,cy,cz,u,v){
   let info=get('pack'+q.type+far,()=>pack(q.type,far))
   model(info,q.x,q.ground+.73+.12*sin(m.t*2.5+q.x),q.z,m.t*1.6,q.type===3?1.5:1)
  }
+ for(const car of m.cars){
+  const {x,z,yaw}=car
+  if(!visible(x,z,3,106))continue
+  const d=hypot(x-cx,z-cz),far=d>32,sn=sin(yaw),cs=cos(yaw)
+  const front=height(x+sn*1.32,z-cs*1.32),back=height(x-sn*1.32,z+cs*1.32)
+  const y=(front+back)*.5,pitch=Math.atan2(front-back,2.64)
+  const tilt=Math.atan2(height(x+cs,z+sn)-height(x-cs,z-sn),2)
+  model(get('ute'+far,()=>ute(far)),x,y,z,yaw,1,pitch,0,0,tilt)
+  const wheel=get('tyre'+far,()=>tyre(far))
+  for(const j of [-1,1])for(const k of [-1,1]){
+   const xx=x+j*cs*1.03-k*sn*1.32,zz=z+j*sn*1.03+k*cs*1.32
+   model(wheel,xx,height(xx,zz)+.44,zz,yaw,1,car.spin)
+  }
+  if(car.driver>=0){
+   const driver=m.actors[car.driver]
+   if(!driver)continue
+   const key='actor'+driver.kind+far
+   model(get(key+'bodyfalse00',()=>suit(driver.kind,'body',far)),x,y+.24,z,yaw,1,pitch)
+   model(get(key+'headfalse00',()=>suit(driver.kind,'head',far)),x,y+1.91,z,yaw,1,pitch,0,driver.flash>0?72:0)
+  }
+ }
  const rider=m.actors.find(a=>a.air===1&&a.hp)
  if(rider){
   const {x,z,yaw}=rider,y=height(x,z)+rider.y-.2
@@ -262,7 +283,7 @@ export function render(m,W,H,F,hor,cx,cy,cz,u,v){
   for(let j of [-1,1])model(get('propeller',propeller),x+cos(yaw)*j*4.3+sin(yaw)*3,y+.71,z+sin(yaw)*j*4.3-cos(yaw)*3,yaw,1,0,0,0,m.t*16*j)
  }
  for(let b of m.actors){
-  if(b.air===1&&b!==hero)continue
+  if(b.car||(b.air===1&&b!==hero))continue
   if(!b.hp||(!visible(b.x,b.z,1.6,95)&&b!==hero))continue
   let y=height(b.x,b.z),k=b.kind,low=hypot(cx-b.x,cz-b.z)>13
   let stride=b.y>.35?.47:sin(b.phase)*b.walk*.56,bob=abs(stride)*.09

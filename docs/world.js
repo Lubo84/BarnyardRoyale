@@ -1,10 +1,10 @@
 import {guns,tints,items} from './kit.js'
 import {route} from './flight.js'
-import {render,mapImage,mount} from './render.js?v=310'
+import {render,mapImage,mount} from './render.js?v=320'
 import {height,places,nearest} from './island.js'
-import {clock,LIMIT} from './match.js'
+import {clock,LIMIT} from './match.js?v=320'
 import {bind,rect,poly,line,oval,shade} from './art.js'
-import {angle,wrap,clamp,ray} from './match.js'
+import {angle,wrap,clamp,ray} from './match.js?v=320'
 const {sin,cos,abs,min,max,hypot,PI}=Math
 let W,H,F,hor,cx,cz,cy,u,v,c,screen,game,side,dist
 const project=(x,y,z)=>{let dx=x-cx,dz=z-cz,d=dx*u-dz*v,s=F/max(.05,d);return {x:W/2+(dx*v+dz*u)*s,y:hor+(cy-y-height(x,z))*s,s,d}}
@@ -43,6 +43,10 @@ export function draw(m,showHud=true){
  u=sin(cameraYaw);v=cos(cameraYaw)
  F=min(.88*H,1.19*W);hor=H*.35+clamp((height(a.x+u*12,a.z-v*12)-height(a.x,a.z))*.031,-.092,.083)*H
  dist=4.05;side=min(1.04,1.08*W/H);cy=2.62+a.y*.68+height(a.x,a.z)
+ if(a.car){
+  dist=8.45;side=0;hor=H*.295;F=min(.78*H,1.12*W)
+  cy=height(a.x,a.z)+4.9
+ }
  if(a.air){
   const ride=a.air===1
   F=min(.82*H,ride?.92*W:1.23*W)
@@ -52,7 +56,17 @@ export function draw(m,showHud=true){
  cx=a.x-u*dist+v*side;cz=a.z+v*dist+u*side
  render(m,W,H,F,hor,cx,cy,cz,u,v)
  storm()
- if(!a.air)for(let q of m.loot){
+ if(!a.car)for(const car of m.cars){
+  if(car.driver>=0)continue
+  const p=project(car.x,2.95,car.z)
+  if(p.d<3||p.d>52||p.x<0||p.x>W||p.y<0||p.y>H*.81)continue
+  if(!a.air&&!m.clear(a,{x:car.x,z:car.z,y:0}))continue
+  const dist=Math.round(hypot(car.x-a.x,car.z-a.z))
+  if(!a.air&&dist<5)continue
+  rect(p.x-37,p.y-10,74,20,dark,6)
+  label('UTE  '+dist+' m',p.x,p.y,14,gold)
+ }
+ if(!a.air&&!a.car)for(let q of m.loot){
   if(abs(q.x-cx)>95||abs(q.z-cz)>95)continue
   let p=project(q.x,.75,q.z)
   if(p.d<2||p.d>66||p.x<0||p.x>W)continue
@@ -97,14 +111,14 @@ function hud(m,a){
  }
  for(let b of m.actors){
   if(b===a||!b.hp||b.air||a.air)continue
-  let p=project(b.x,2.23+b.y,b.z)
+  let p=project(b.x,(b.car?3.08:2.23)+b.y,b.z)
   if(p.d<2||p.d>max(59,guns[a.gun].range)||p.x<0||p.x>W||!m.clear(a,b))continue
   let w=clamp(p.s*1.17,28,64)
   rect(p.x-w/2-2,p.y-2,w+4,8,dark,2);rect(p.x-w/2,p.y,w*b.hp/b.max,4,b===m.lock?gold:'#ff5351')
   if(b===m.lock||p.d<16)label(b.name,p.x,p.y-12,15,'white','center',3)
  }
  for(let q of m.labels){if(q.owner!==a.id)continue;let p=project(q.x,q.y,q.z);if(p.d>0)label(q.text,p.x+27,p.y-24,25,gold,'center',4)}
- if(!a.air){
+ if(!a.air&&!a.car){
  let lock=m.lock?.hp>0&&!m.lock.protection?m.lock:null
  let aim=lock?project(lock.x,lock.y+1.32,lock.z):project(a.x+u*18,1.25,a.z-v*18)
  c.save();c.translate(aim.x,aim.y)
@@ -125,7 +139,7 @@ function hud(m,a){
  c.strokeStyle='#fff7dc';c.lineWidth=1.5;c.beginPath();c.arc(0,0,m.zone*k,0,PI*2);c.stroke()
  for(let p of places){oval(p[0]*k,p[1]*k,2,2,'#46302b')}
  if(m.supply){let p=m.supply;rect(p.x*k-4,p.z*k-4,8,8,ink);rect(p.x*k-3,p.z*k-3,6,6,gold)}
- for(let q of m.actors)if(q!==a&&q.hp>0){oval(q.x*k,q.z*k,2.45,2.45,dark);oval(q.x*k,q.z*k,1.8,1.8,'#ff513c')}
+
  if(m.pin)marker(m.pin.x*k,m.pin.z*k,5)
  c.translate(a.x*k,a.z*k);c.rotate(a.yaw);poly('#ffffff5e',-19,-29,19,-29,0,0);poly(ink,0,-11,-8,7,0,4,8,7);poly('white',0,-8,-5,5,0,2,5,5);c.restore()
  let left=document.getElementById('pause').offsetLeft,top=document.getElementById('pause').offsetTop
@@ -139,7 +153,12 @@ function hud(m,a){
  label('+  '+Math.ceil(a.hp)+' / '+a.max,bx+10,by+bh/2,touch?15:20,'white','left',3)
  let gun=guns[a.gun],msg=gun.name.toUpperCase(),ammo=m.ammo+' / '+gun.mag
  if(a.shield)label('◆ '+a.shield,bx+bw-9,by+bh/2,15,cyan,'right',3)
- if(touch){
+ if(a.car){
+  const car=m.cars[a.car-1],speed=Math.round(abs(car.speed)*3.6)
+  const txt=(car.speed<-.1?'R  ':'')+speed+' KM/H'
+  const x=touch?bx:W-156,t=touch?by+38:H-44
+  rect(x,t-13,132,28,ink,7);label('UTE   '+txt,x+66,t,17,gold)
+ }else if(touch){
   label((m.reload>0?'RELOADING':ammo)+'   '+msg,bx,by+36,15,gold,'left',3)
  }else{
   label(namesCaps(a.kind),bx,by-18,23,'white','left',4)
@@ -149,11 +168,11 @@ function hud(m,a){
  }
  if(!small){
   let t=H-32,txt='WASD  Move     •     Mouse  Aim     •     Click  Fire     •     Space  Jump     •     Q  Build     •     M  Map     •     P  Pause'
-  if(!touch&&W>1200&&!a.air)label(txt,W/2,t,16,'white','center',3)
+  if(!touch&&W>1200&&!a.air&&!a.car)label(txt,W/2,t,16,'white','center',3)
  }
  let lives=m.t<420?a.respawns:0
  let place=nearest(a.x,a.z)[2].toUpperCase()
- let status=outside?'RUN TO SAFETY':m.online?'FIRST TO 7 KOs':m.storm.moving?'STORM CLOSING':'STORM IN '+clock(m.storm.wait)
+ let status=outside?(a.car?'DRIVE TO SAFETY':'RUN TO SAFETY'):m.online?'FIRST TO 7 KOs':m.storm.moving?'STORM CLOSING':'STORM IN '+clock(m.storm.wait)
  let y=touch?by+55:top+52
  if(a.boots>0||a.boost>0||a.protection>0){
   let text=[a.boots>0?'SPEED '+Math.ceil(a.boots)+'s':'',a.boost>0?'POWER '+Math.ceil(a.boost)+'s':'',a.protection>0?'SAFE '+Math.ceil(a.protection)+'s':''].filter(Boolean).join('  ')
@@ -178,6 +197,11 @@ function hud(m,a){
   const w=gliding?176:168
   rect(W/2-w/2,py-14,w,28,ink,9)
   label(text,W/2,py+1,16,cyan)
+ }else if(a.car){
+  const hint=touch?'STEER WITH LEFT THUMB':'W / S  DRIVE  •  A / D  STEER'
+  const py=W<530?H*.76:H*.925
+  rect(W/2-99,py-13,198,27,ink,7)
+  label(m.until>m.t?m.note:hint,W/2,py,15,cyan)
  }else if(m.until>m.t)label(m.note,W*.5,H*.65,small?min(16,W/24):23,gold,'center',4)
  else if(m.landedAt!=null&&m.t-m.landedAt<7){
   const t=touch?'Swipe right side to aim  •  Hold FIRE':document.pointerLockElement?'Move with WASD  •  Click to fire  •  P to pause':'Drag to aim  •  Click or F to fire  •  P to pause'
@@ -227,18 +251,24 @@ export function atlas(m){
   c.save();c.rotate(m.course);c.setLineDash([8,5]);line(0,d,0,-d,3,'white');poly(gold,0,-d,-8,-d+15,8,-d+15);c.restore()
  }
  for(let o of m.props)if(o.type==='barn')rect((o.x-6.5)*k,(o.z-5.5)*k,13*k,11*k,'#9c4729')
- for(let b of m.actors)if(b!==m.me&&b.hp>0){
-  oval(b.x*k,b.z*k,4.1,4.1,dark);oval(b.x*k,b.z*k,2.75,2.75,'#ff4f40')
+ // These markers are fixed parking bays, even when the ute is being driven.
+ for(const bay of m.cars){
+  const x=bay.bayX*k,z=bay.bayZ*k,r=size<300?5:7
+  rect(x-r,z-r,2*r,2*r,'#163357',3)
+  label('P',x,z+1,2*r,'#7af5ff')
  }
  for(let l of m.loot)if(l.type===3){rect(l.x*k-5,l.z*k-5,10,10,dark,2);rect(l.x*k-3,l.z*k-3,6,6,gold,1)}
  if(m.pin){
   c.save();c.setLineDash([6,5]);line(m.me.x*k,m.me.z*k,m.pin.x*k,m.pin.z*k,3,cyan);c.restore()
  }
- for(let [x,z,n] of places)label(n.toUpperCase(),x*k,z*k-min(16,size*.044),clamp(size/32,9,19),'white','center',3)
+ for(let [x,z,n] of places){
+  const row=z===0?(x===0?-19:-26):Math.sign(z)*(x===0?129:69)
+  label(n.toUpperCase(),x*k,row*k,clamp(size/32,9,19),'white','center',3)
+ }
  if(m.pin)marker(m.pin.x*k,m.pin.z*k,10)
  c.translate(m.me.x*k,m.me.z*k);c.rotate(m.me.yaw);poly(dark,0,-17,-11,10,0,6,11,10);poly('#fff',0,-12,-7,6,0,2,7,6)
  c.restore()
- label('RED  •  RIVALS       GOLD  •  SUPPLIES',W/2,mapCentre()+size/2+15,min(W/25,15),'white','center',3)
+ label('P  •  PARKING       GOLD  •  SUPPLIES',W/2,mapCentre()+size/2+15,min(W/25,15),'white','center',3)
  let action=document.body.classList.contains('touch')?'TAP':'CLICK'
  label(m.pin?action+' THE BLUE PIN TO CLEAR':action+' TO MARK A DESTINATION',W/2,mapCentre()+size/2+15+18,min(W/22,17),cyan,'center',3)
 }

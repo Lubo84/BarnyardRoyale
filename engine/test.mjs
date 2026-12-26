@@ -146,3 +146,57 @@ assert.equal(host.inputs[1].jump,false)
 host.tick(.04,{...idle})
 assert.equal(host.match.actors[1].air,2)
 console.log('Passed room code and delayed guest tap checks')
+
+import {nearCar,blocked} from '../docs/cars.js'
+assert.equal(stormInfo(35).zone,RADIUS)
+assert.ok(stormInfo(36).moving)
+assert.equal(stormInfo(238).zone,120)
+assert.equal(stormInfo(577).zone,2)
+{
+ const m=newGame(0),bot=m.actors[1]
+ assert.equal(bot.max,118)
+ m.fire(bot,m.me);assert.equal(bot.cd,.26)
+ m.fire(bot,m.me);assert.ok(bot.cd>=.93)
+ assert.equal(m.cars.length,24)
+ for(const c of m.cars)assert.ok(!blocked(m,c.x,c.z,c.yaw))
+ const p=m.me,c=m.cars[3],go={...idle,forward:1},ride={...idle,ride:true}
+ Object.assign(p,{x:0,z:c.z,air:2})
+ assert.equal(nearCar(m,p),undefined)
+ p.air=0
+ assert.equal(nearCar(m,p),c)
+ m.drive(p,1/30,ride)
+ assert.equal(c.driver,p.id)
+ assert.equal(p.car,c.id)
+ m.drop(p.x,p.z,7);m.pickup(p);m.build(p)
+ assert.equal(p.shield,0);assert.equal(p.hay,3)
+ for(let n=0;n<49;n++)m.drive(p,1/30,go)
+ assert.equal(c.speed,24);assert.ok(c.z<c.bayZ-20)
+ m.addProp({x:c.x,z:c.z-5,w:5,d:1,h:3,type:'wall'})
+ for(let n=0;n<20;n++)m.drive(p,1/30,go)
+ assert.equal(c.speed,0);assert.ok(!blocked(m,c.x,c.z,c.yaw))
+ const z=c.z
+ for(let n=0;n<16;n++)m.drive(p,1/30,{...idle,forward:-1,right:.25})
+ assert.ok(c.z>z&&c.speed<0&&c.yaw<0)
+ m.drive(p,1/30,ride)
+ assert.ok(!p.car&&!m.block(p.x,p.z,.5));assert.equal(c.driver,-1)
+ m.drive(p,1/30,ride);assert.equal(p.car,c.id)
+ m.hurtActor(p,999,null);assert.ok(!p.car&&p.hp>0);assert.equal(c.driver,-1)
+}
+{
+ const game=new Arena([0,1],0,()=>{}),peer=new Arena([0,1],1,()=>{})
+ const car=game.cars[0],both={...idle,ride:true,fire:true}
+ assert.equal(game.cars.length,4)
+ for(const p of game.actors)Object.assign(p,{x:0,z:car.z,y:0,air:0})
+ game.step(1/30,[both,both])
+ assert.equal(car.driver,0);assert.ok(!game.actors[1].car)
+ assert.equal(game.ammo,24)
+ game.step(1/30,[{...idle,ride:true},{...idle,ride:true}])
+ for(let n=0;n<25;n++)game.step(1/30,[idle,{...idle,forward:1,right:.2}])
+ peer.receive(JSON.parse(JSON.stringify(game.frame(true))))
+ assert.equal(peer.me.car,car.id);assert.equal(peer.me.yaw,car.yaw)
+ assert.equal(peer.me.z,car.z);assert.ok(peer.cars[0].speed>10)
+ game.hurtActor(game.actors[1],999,null)
+ peer.receive(JSON.parse(JSON.stringify(game.frame(false))))
+ assert.ok(!peer.me.car);assert.equal(peer.cars[0].driver,-1)
+}
+console.log('Passed faster storm, bot bursts, driving, collision, seat ownership and reboot checks')

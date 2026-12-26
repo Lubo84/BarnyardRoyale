@@ -165,3 +165,11 @@ h1 strong:before,h1 strong:after{content:"";width:.55em;height:.55em;background:
 #stick i{background:#f4fbffe0;box-shadow:0 2px 5px #0a1b3988}
 @media(max-height:450px){.tip{display:none}#quality{margin:4px 0}#quality button{min-height:34px}}
 @media(prefers-reduced-motion:reduce){#boarding i{animation:none}}
+#vehicle{position:absolute;bottom:18%;left:50%;transform:translateX(-50%) skew(-5deg);font:21px Bold;padding:9px 18px 12px;border-radius:9px;border:2px solid #fff69a;background:linear-gradient(#ffed55,#ffc421);color:#0b1c37;box-shadow:inset 0 -4px #f39813,0 4px #08193699;white-space:nowrap}
+#vehicle:active{filter:brightness(.88)}
+.driving #switch,.driving #blast,.driving #wall,.driving #leap{display:none!important}
+.touch .driving #vehicle{left:auto;right:max(5vw,env(safe-area-inset-right));transform:skew(-5deg);bottom:max(7vh,env(safe-area-inset-bottom))}
+.touch #vehicle{bottom:23%}
+@media(max-width:540px){.touch #vehicle{font-size:18px;padding:9px 12px 12px}.touch .driving #vehicle{bottom:5%}}
+body:not(.touch) .driving #vehicle{left:auto;right:22px;bottom:76px;transform:skew(-5deg)}
+@media(max-height:530px) and (min-width:541px){#vehicle,.touch #vehicle{bottom:9%}}

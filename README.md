@@ -4,6 +4,12 @@
 
 Skydive over nine districts in a solo battle against 39 bots or challenge friends at Tommy’s Ranch. Rounds last up to ten minutes. Choose Hamish, Rocco or Angus and try to keep your suit clean.
 
+## Farm utes · v3.2
+
+The solo storm starts closing at 35 seconds. Bots spot you sooner, strafe and shoot in bursts. Neither map gives away opponents. **P** symbols on the full map show fixed parking bays, even if someone has taken the ute.
+
+Walk up to a ute and press **V** or tap **Drive Ute**. Use **W/S** to accelerate and reverse and **A/D** to steer, or push the touch stick. Press **V** again or tap **Exit Ute** to get out. Drivers can take damage and must exit to fire, build or collect items. There are 24 utes across the island and four in friends mode.
+
 ## Smoother controls · v3.1
 
 Press **P** or tap **Pause** for the menu. Switch tabs during a solo round to freeze play, then come back to continue automatically. If the browser releases the mouse, click back into the game to aim or use the arrow keys. In friends mode keep the host tab visible.

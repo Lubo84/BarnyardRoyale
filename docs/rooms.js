@@ -1,13 +1,14 @@
 // PeerJS only brokers the connection. Inputs go to the host, who owns every hit,
 // pickup, wall and score. No names, accounts, chat or microphone permissions.
-import {Arena,controls} from './arena.js'
+import {releaseCar} from './cars.js'
+import {Arena,controls} from './arena.js?v=320'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const randomCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>alphabet[b%32]).join('')
 const valid=n=>Number.isInteger(n)&&n>=0&&n<3
 export const roomCode=s=>s.trim().toUpperCase().replace(/[ -]/g,'')
 export const codeOK=s=>s.length===10&&[...s].every(c=>alphabet.includes(c))
 const send=(c,d)=>{if(c.open)c.send(d)}
-const prefix='barnyard3-'
+const prefix='barnyard32-'
 export class Room{
  constructor(kind,code,ui){
   this.ui=ui;this.host=!code;this.code=code||randomCode(10);this.kind=kind
@@ -68,7 +69,7 @@ export class Room{
      let input=controls(d),old=this.inputs[c.seat]
      input.serial=d.serial
      input.pressed=old?.pressed||input.fire&&!old?.fire
-     if(old){input.jump||=old.jump;input.build||=old.build;input.slot??=old.slot}
+     if(old){input.ride||=old.ride;input.jump||=old.jump;input.build||=old.build;input.slot??=old.slot}
      this.inputs[c.seat]=input;c.stamp=performance.now()
     })
     c.on('close',()=>this.remove(c));c.on('error',()=>this.remove(c))
@@ -85,7 +86,7 @@ export class Room{
   this.links=this.links.filter(l=>l!==c)
   if(!this.match){this.list();return}
   const a=this.match.actors[c.seat]
-  a.hp=0;this.match.alive--
+  releaseCar(this.match,a);a.hp=0;this.match.alive--
   if(!this.links.length)this.fail('Your friends left the round. Create another room to play again.')
   else this.match.say(a.name.toUpperCase()+' LEFT',2)
  }
@@ -115,9 +116,9 @@ export class Room{
   if(!m||m.end||this.closed)return
   if(!this.host){
    if(now-this.last>14000)return this.fail('Lost contact with the host. Ask them to keep the game open.')
-   if(m.me.air!==1)m.me.yaw+=input.turn*dt*2.45
-   if(now>=this.next||input.jump||input.build||input.slot!=null||input.fire!==this.firing){
-    send(this.links[0],{...input,type:'input',fire:!!input.fire,yaw:m.me.yaw,serial:m.me.serial})
+   if(m.me.air!==1&&!m.me.car)m.me.yaw+=input.turn*dt*2.45
+   if(now>=this.next||input.ride||input.jump||input.build||input.slot!=null||input.fire!==this.firing){
+    send(this.links[0],{...input,right:m.me.car?input.right+input.turn:input.right,type:'input',fire:!!input.fire,yaw:m.me.yaw,serial:m.me.serial})
     this.next=now+30;this.firing=input.fire
    }
    return
@@ -128,7 +129,7 @@ export class Room{
    else if(now-c.stamp>450){
     // Stop held controls when updates stall, but keep a tap until its first simulation step.
     const i=this.inputs[c.seat]
-    if(i&&(i.pressed||i.jump||i.build||i.slot!=null)&&now-c.stamp<1800){
+    if(i&&(i.ride||i.pressed||i.jump||i.build||i.slot!=null)&&now-c.stamp<1800){
      i.forward=i.right=0;i.fire=false
     }else this.inputs[c.seat]=null
    }
@@ -136,7 +137,7 @@ export class Room{
   if(this.closed)return
   while(dt>0&&!m.end){
    let step=Math.min(dt,1/30);m.step(step,this.inputs);dt-=step
-   for(let i of this.inputs)if(i){i.pressed=i.jump=i.build=false;i.slot=null}
+   for(let i of this.inputs)if(i){i.ride=i.pressed=i.jump=i.build=false;i.slot=null}
   }
   if(now>=this.next||m.end){
    const world=m.frame(this.revision!==m.revision)

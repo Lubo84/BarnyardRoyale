@@ -507,3 +507,66 @@ function special(s,g,x,y,z){
  }
  return s
 }
+
+// Open-cab farm ute. Local -Z is the bonnet. Wheels rotate around local X.
+export function ute(far=false){
+ const s=new Shape(),box=s.box.bind(s),tube=s.tube.bind(s)
+ const red=0xed3621,orange=0xff6323,chrome=0xc1d7dc,rubber=0x172039
+ box(0,.58,0,1.85,.36,4,rubber)
+ box(0,.87,0,2.02,.43,4.06,red)
+ box(0,1.19,-1.37,1.95,.28,1.32,orange)
+ box(0,1.35,-1.4,.33,.03,1.24,cream)
+ box(0,.92,-2.05,1.02,.35,.08,ink)
+ box(0,.63,-2.13,2.16,.19,.21,chrome)
+ box(0,.61,2.1,2.16,.19,.21,chrome)
+ box(0,1.25,1.98,2,.44,.13,orange)
+ box(0,1.17,.63,1.94,.33,.15,red)
+ box(0,1.08,1.29,1.84,.03,1.25,wood)
+ box(0,1.29,.29,1.64,.57,.23,ink)
+ box(0,1.95,-.68,1.96,.1,.1,cream)
+ box(0,2.06,.38,2,.12,.13,ink)
+ for(const j of [-1,1]){
+  box(j*.94,1.22,.7,.15,.42,2.63,red)
+  box(j*.95,1.435,.7,.17,.05,2.65,orange)
+  box(j*.91,1.65,-.68,.09,.6,.11,cream)
+  box(j*.92,1.72,.38,.13,.75,.13,ink)
+  box(j*.76,1.02,-2.065,.38,.28,.09,0xfff88c)
+  box(j*.79,1.13,2.055,.26,.27,.09,0x991024)
+  box(j*.79,1.18,2.106,.21,.08,.03,0xffed64)
+  if(far)continue
+  box(j*1.025,.94,0,.03,.115,3.94,cream)
+  box(j*1.086,.61,-.02,.23,.1,1.38,chrome)
+  box(j*1.09,1.54,-.59,.27,.19,.13,ink)
+  box(j*1.09,1.54,-.518,.2,.14,.05,0x84e1ff)
+  for(const a of [-1,1])box(j*1.04,1.04,a*1.32,.38,.18,1.26,orange)
+  tube([j*.92,1.98,.38],[j*.92,1.45,.99],.052,.052,ink,6)
+  for(const k of [.28,.63]){
+   tube([j*k,2.09,.38],[j*k,2.09,.21],.142,.142,rubber,8)
+   tube([j*k,2.09,.2],[j*k,2.09,.18],.103,.103,gold,8)
+  }
+ }
+ // Bale, straps and the number plate on the tailgate.
+ box(-.25,1.34,1.31,1.19,.5,.88,0xf5b828)
+ for(const x of [-.6,.1])box(x,1.34,1.31,.058,.53,.91,wood)
+ box(0,.93,2.055,.65,.21,.04,gold)
+ if(!far){
+  for(const x of [-.18,-.09,0,.09,.18])box(x,.93,2.08,.045,.12,.02,ink)
+  for(let i=-3;i<4;i++)box(i*.135,.92,-2.105,.048,.33,.05,chrome)
+  for(let j of [-1,1])box(j*.22,1.265,2.06,.55,.075,.05,cream)
+  box(0,1.27,2.08,.19,.18,.055,gold,.785)
+ }
+ return s
+}
+export function tyre(far){
+ const s=new Shape(),n=far?7:14
+ s.tube([-.185,0,0],[.185,0,0],.45,.45,0x182036,n)
+ for(const j of [-1,1]){
+  s.tube([j*.18,0,0],[j*.2,0,0],.28,.26,0xffbe21,n)
+  if(!far)s.tube([j*.2,0,0],[j*.218,0,0],.13,.13,iron,8)
+ }
+ if(!far)for(let k=0;k<10;k++){
+  const a=k*tau/10
+  s.tube([-.18,.432*cos(a),.432*sin(a)],[.18,.432*cos(a),.432*sin(a)],.043,.043,0x354057,4)
+ }
+ return s
+}

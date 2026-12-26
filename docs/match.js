@@ -1,10 +1,11 @@
+import {fleet,motoring,releaseCar} from './cars.js'
 import {flight} from './flight.js'
 import {guns,fresh,equip,collect} from './kit.js'
 import {height,makeIsland,rotation,RADIUS} from './island.js'
 export const COUNT=40
 export const LIMIT=600
 export function clock(time){let s=Math.ceil(Math.max(0,time));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-const phases=[[0,250],[80,250],[145,207],[185,207],[255,168],[300,168],[360,127],[390,127],[443,91],[480,91],[530,50],[546,50],[582,15],[600,2]]
+const phases=[[0,250],[35,250],[83,205],[110,205],[159,160],[184,160],[238,120],[263,120],[314,82],[342,82],[397,48],[423,48],[486,21],[512,21],[577,2],[600,2]]
 export function stormInfo(t){
  for(let i=1;i<phases.length;i++){
   let [end,r]=phases[i],[start,s]=phases[i-1]
@@ -33,13 +34,14 @@ export class Match{
   this.props=[];this.pin=null;this.loot=[];this.actors=[];this.shots=[];this.fx=[];this.labels=[]
   this.cells=new Map()
   for(let o of makeIsland())this.addProp(o)
+  this.cars=fleet(this)
   let spawn=Math.floor(random()*4)*PI/2
   const rotate=(x,z)=>rotation(x,z,spawn)
   for(let i=0;i<COUNT;i++){
    let [x,z]=rotate(0,188)
    if(i===1)[x,z]=rotate(1.5,154)
    if(i>1)({x,z}=this.freeSpot(229,36))
-   let k=i?i%3:kind,hp=i?105:k===2?165:130
+   let k=i?i%3:kind,hp=i?118:k===2?165:130
    this.actors.push({x,z,y:0,vy:0,id:i,name:i?rivals[i-1]:names[k],kind:k,hp,max:hp,yaw:i?atan2(-x,z):spawn,boost:0,walk:0,phase:0,cd:3+random()*3,think:0,dir:1,flash:0,respawns:i?2:3,kills:0,protection:0,rest:0})
   }
   this.me=this.actors[0];Object.assign(this.me,fresh(),{cd:0,human:true})
@@ -62,6 +64,7 @@ export class Match{
  get from(){return this.me.from}
  cue(a,type){if(a===this.me)this.sound(type)}
  switchGun(slot,a=this.me){
+  if(a.car)return
   if(equip(a,slot)){this.cue(a,'select');this.say(guns[a.gun].name.toUpperCase(),.8,a)}
   else if(slot===-1)this.say('RUN OVER A WEAPON TO COLLECT IT',1.2,a)
  }
@@ -120,10 +123,10 @@ export class Match{
   }
  }
  build(a=this.me){
-  if(a.air)return
+  if(a.air||a.car)return
   if(!a.hay)return this.say('Collect a blue hay pack',1.55,a)
   let across=abs(cos(a.yaw))> .707,x=a.x+sin(a.yaw)*2.6,z=a.z-cos(a.yaw)*2.6,w=across?4.6:.95,d=across?.95:4.6
-  if(this.props.some(o=>abs(o.x-x)<(o.w+w)/2&&abs(o.z-z)<(o.d+d)/2)||this.actors.some(b=>b.hp>0&&inside({x,z,w,d},b.x,b.z,.44)))return this.say('No room for a wall',.9,a)
+  if(this.cars.some(c=>abs(c.x-x)<w/2+2.1&&abs(c.z-z)<d/2+2.1)||this.props.some(o=>abs(o.x-x)<(o.w+w)/2&&abs(o.z-z)<(o.d+d)/2)||this.actors.some(b=>b.hp>0&&inside({x,z,w,d},b.x,b.z,.44)))return this.say('No room for a wall',.9,a)
   this.addProp({type:'wall',x,z,w,d,h:2.55,hp:150,seed:1,ground:height(x,z)});a.hay--;this.cue(a,'build');this.burst(x,1,z,'#ffbe29',12)
  }
  burst(x,y,z,col,n){
@@ -134,7 +137,7 @@ export class Match{
   if(a.protection>0&&attacker)return
   this.damage(a,n,attacker)
   if(a.hp>0)return
-  a.hp=0
+  releaseCar(this,a);a.hp=0
   if(attacker)attacker.kills++
   const back=a.respawns>0&&this.t<420
   if(!back)this.alive--
@@ -145,7 +148,7 @@ export class Match{
   if(back){
    a.respawns--
    let loc=this.freeSpot(this.zone*.91,35)
-   Object.assign(a,loc,{hp:a.max,protection:4,cd:a.id?4:0,foe:null,rest:0,think:0,goal:null,vy:0,y:0,boost:0,yaw:atan2(-loc.x,loc.z)})
+   Object.assign(a,loc,{hp:a.max,protection:4,cd:a.id?2:0,foe:null,rest:0,think:0,goal:null,vy:0,y:0,boost:0,yaw:atan2(-loc.x,loc.z)})
    if(!a.id){this.lock=null;this.say('BACK IN ACTION  •  '+a.respawns+' REBOOTS LEFT',3);a.mags[a.gun]=guns[a.gun].mag;a.reload=0;a.hay=max(2,a.hay);a.hurt=0;a.boots=0}
   }
   if(attacker===this.me){
@@ -158,6 +161,9 @@ export class Match{
   let absorbed=attacker?min(a.shield||0,n):0
   if(absorbed)a.shield-=absorbed
   a.hp-=n-absorbed;a.flash=.15;a.rest=0
+  if(!a.human&&attacker){
+   a.think=0;a.dir*=-1;a.avoid=0
+  }
   if(a.human){a.hurt=.42;a.from=attacker?angle(a,attacker):null;this.cue(a,'hurt')}
   if(attacker?.human){
    attacker.hit=.18;this.cue(attacker,'hit')
@@ -180,14 +186,18 @@ export class Match{
    a.cd=gun.delay*(a.kind===0?.74:1)*(a.boost>0?.72:1)
    this.cue(a,'fire')
    if(--a.mags[a.gun]<=0)a.reload=1.25
-  }else{a.cd=.72+random()*.72;if(gap(a,this.me)<23)this.sound('bot')}
+  }else{
+   // Two shots then a visible break for the player to duck or return fire.
+   a.followUp=!a.followUp;a.cd=a.followUp?.26:.93+random()*.45
+   if(gap(a,this.me)<26)this.sound('bot')
+  }
  }
  pellet(a,b,offset,gun){
   let mine=a.human,boost=a.boost>0,d=b?gap(a,b):54
   let dir=(b?angle(a,b):a.yaw)+offset
-  if(!mine)dir+=(random()-.5)*(.135+1.3/max(3,d))
+  if(!mine)dir+=(random()-.5)*(.076+.88/max(3,d))
   let u=sin(dir),v=-cos(dir),hit=null
-  let {limit,prop,start,slope}=this.trace(a,u,v,mine?gun.range:39,b?height(a.x,a.z)+1.25+a.y+(height(b.x,b.z)+b.y-height(a.x,a.z)-a.y)*(mine?gun.range:39)/max(.01,d):height(a.x,a.z)+a.y+1.25)
+  let {limit,prop,start,slope}=this.trace(a,u,v,mine?gun.range:47,b?height(a.x,a.z)+1.25+a.y+(height(b.x,b.z)+b.y-height(a.x,a.z)-a.y)*(mine?gun.range:47)/max(.01,d):height(a.x,a.z)+a.y+1.25)
   for(let q of this.actors){
    if(q.air||q===a||q.hp<=0||(!mine&&q.y>1.1))continue
    const x=q.x-a.x,z=q.z-a.z,t=x*u+z*v
@@ -201,7 +211,7 @@ export class Match{
   a.kick=.105
   this.shots.push({x:mx,z:mz,y:my,tx:x,tz:z,ty:y,life:.095,owner:a.id,mine:a===this.me,boost,gun:a.gun||0})
   if(hit||prop)this.burst(x,y,z,hit?'#fff270':'#ffb335',5)
-  let damage=mine?Math.round(gun.damage*(boost?1.45:1)):(hit===this.me?8:6)
+  let damage=mine?Math.round(gun.damage*(boost?1.45:1)):(hit===this.me?11:7)
   if(hit)this.hurtActor(hit,damage,a)
   if(prop?.type==='wall'&&(prop.hp-=damage)<=0){prop.gone=true;this.props.splice(this.props.indexOf(prop),1);this.burst(x,y,z,'#fec831',24)}
  }
@@ -218,27 +228,30 @@ export class Match{
  bot(a,dt){
   a.think-=dt
   if(a.think<=0||a.foe?.hp===0){
-   a.think=.32+random()*.44
-   let nearest=35*35;a.foe=null
+   a.think=.18+random()*.23
+   let nearest=44*44;a.foe=null
    for(let b of this.actors){
     if(b.air||a===b||b.hp<=0||b.protection>0)continue
     let d=(a.x-b.x)**2+(a.z-b.z)**2
     if(d<nearest&&this.clear(a,b)){a.foe=b;nearest=d}
    }
-   if(random()<.17)a.dir*=-1
+   if(random()<.25)a.dir*=-1
    if(!a.goal||a.until<this.t||gap(a,a.goal)<4||hypot(a.goal.x,a.goal.z)>this.zone-3){
     let t=random()*2*PI,r=20+random()*58,x=a.x+r*sin(t),z=a.z+r*cos(t),f=min(1,(this.zone-1)*(.69+random()*.27)/max(1,hypot(x,z)))
     a.goal={x:x*f,z:z*f};a.until=this.t+18+random()*16
    }
   }
-  let b=a.foe,dist=b?gap(a,b):999,engaged=dist<36&&b.hp>0
+  let b=a.foe,dist=b?gap(a,b):999,engaged=dist<45&&b.hp>0&&!b.air&&b.protection<=0
   let ang=angle(a,engaged?b:a.goal)
   a.yaw=ang
-  if(engaged&&a.cd<=0&&this.t>5&&this.clear(a,b))this.fire(a,b)
+  if(engaged&&a.cd<=0&&this.t>5){
+   if(this.clear(a,b))this.fire(a,b)
+   else{a.think=0;a.followUp=false}
+  }
   let outside=hypot(a.x,a.z)>this.zone-min(11,this.zone*.2)
   if(outside)ang=atan2(-a.x,a.z)
-  else if(engaged&&dist<22)ang+=a.dir*(dist<9?2.22:1.25)
-  let speed=outside?5.7:engaged?2.45:2.7
+  else if(engaged)ang+=a.dir*(dist<8||a.hp<35?2.05:dist<22?1.3:.43)
+  let speed=outside?6.5:engaged?4.15:3.15
   if(a.avoid>0){a.avoid-=dt;ang=a.detour}
   if(this.move(a,sin(ang)*speed,-cos(ang)*speed,dt)<dt*.25){
    a.detour=ang+a.dir*(1.37+random()*.37);a.avoid=.54+random()*.85
@@ -266,8 +279,8 @@ export class Match{
    if(a.rest>8&&a.hp<a.max&&hypot(a.x,a.z)<this.zone)a.hp=min(a.max,a.hp+dt*(a.id?1.2:4))
    a.kick=max(0,(a.kick||0)-dt);a.cd-=dt;a.boost=max(0,a.boost-dt);a.flash-=dt
    if(!a.id){
-    this.lock=this.target()
-    if(input.fire&&a.cd<=0&&this.ammo)this.fire(a,this.lock)
+    this.lock=a.car?null:this.target()
+    if(!a.car&&input.fire&&a.cd<=0&&this.ammo)this.fire(a,this.lock)
    }else this.bot(a,dt)
    if(this.end)break
    if(hypot(a.x,a.z)>this.zone&&this.t>(a.tick||0)){a.tick=this.t+1;this.hurtActor(a,this.zone<20?18:this.zone<90?9:5,null)}
@@ -279,6 +292,11 @@ export class Match{
  }
  drive(p,dt,input){
   p.hurt-=dt;p.hit-=dt;p.boots=max(0,p.boots-dt)
+  if(p.reload>0&&(p.reload-=dt)<=0){p.mags[p.gun]=guns[p.gun].mag;this.cue(p,'load')}
+  if(motoring(this,p,dt,input)){
+   if(this.me===p&&this.pin&&gap(p,this.pin)<3)this.pin=null
+   return
+  }
   p.yaw+=input.turn*dt*2.45
   if(input.jump&&p.vy===0){p.vy=8.65;this.cue(p,'jump')}
   let floor=0
@@ -287,9 +305,9 @@ export class Match{
   let speed=(p.boots>0?1.4:1)*(p.kind===1?8.9:7.1)/max(1,hypot(input.right,input.forward)),u=sin(p.yaw),v=cos(p.yaw)
   this.move(p,(v*input.right+u*input.forward)*speed,(u*input.right-v*input.forward)*speed,dt)
   if(this.me===p&&this.pin&&gap(p,this.pin)<3){this.pin=null;this.say('WAYPOINT REACHED')}
-  if(p.reload>0&&(p.reload-=dt)<=0){p.mags[p.gun]=guns[p.gun].mag;this.cue(p,'load')}
  }
  pickup(p){
+  if(p.car)return
   this.loot=this.loot.filter(l=>{
    if(gap(p,l)>1.7||!this.clear(p,{x:l.x,z:l.z,y:-.5}))return true
    const msg=collect(p,l.type)
