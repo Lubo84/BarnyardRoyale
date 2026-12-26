@@ -74,3 +74,75 @@ for(const arch of arches){
  }
 }
 console.log('Passed all nine entrance mesh, support and clearance checks')
+
+import {Arena,controls} from '../docs/arena.js'
+import {board} from '../docs/flight.js'
+import {guns} from '../docs/kit.js'
+for(let n=0;n<4;n++){
+ let solo=newGame(n%3)
+ solo.me.yaw=n*Math.PI/2;board(solo)
+ assert.equal(solo.me.air,1)
+ solo.step(.02,{...idle,jump:true})
+ assert.equal(solo.me.air,2)
+ if(n%2)solo.step(.02,{...idle,jump:true})
+ let glided=false
+ for(let j=0;j<400&&solo.me.air;j++){
+  solo.step(.033,{...idle,forward:1});glided||=solo.me.air===3
+ }
+ assert.ok(glided&&!solo.me.air&&!solo.block(solo.me.x,solo.me.z,.44))
+}
+m=newGame(1)
+for(const i of [4,5,6,7,8])m.drop(m.me.x,m.me.z,i)
+m.pickup(m.me)
+assert.equal(m.me.gun,3)
+assert.deepEqual(m.me.mags,guns.map(g=>g.mag))
+assert.equal(m.me.boots,16)
+m.hurtActor(m.me,37,m.actors[1])
+assert.equal(m.me.shield,13)
+assert.equal(m.me.hp,m.me.max)
+m.switchGun(2);m.fire(m.me,null)
+assert.equal(m.shots.length,3)
+assert.equal(m.ammo,5)
+m.switchGun(-1);assert.equal(m.ammo,5)
+m.switchGun(2);assert.equal(m.ammo,5)
+assert.equal(controls({right:100,slot:10}).right,1)
+assert.equal(controls({right:100,slot:10}).slot,null)
+for(let count=2;count<=4;count++){
+ const kinds=[0,1,2,0].slice(0,count),arena=new Arena(kinds,0,()=>{}),guest=new Arena(kinds,1,()=>{})
+ const inputs=kinds.map(()=>({...idle}))
+ for(let n=0;n<600;n++){
+  inputs.forEach((v,i)=>v.jump=n===60*i)
+  arena.step(1/30,inputs)
+ }
+ assert.equal(arena.actors.length,count)
+ assert.ok(arena.actors.every(p=>!p.air&&p.human))
+ const x=arena.actors[1]
+ arena.drop(x.x,x.z,6);arena.pickup(x)
+ arena.build(x)
+ guest.receive(JSON.parse(JSON.stringify(arena.frame(true))))
+ assert.equal(guest.me.gun,3);assert.equal(guest.loot.length,arena.loot.length)
+ assert.equal(guest.props.length,arena.props.length)
+ for(let n=0;n<7;n++){
+  arena.me.protection=0
+  arena.hurtActor(arena.me,400,x)
+ }
+ guest.receive(JSON.parse(JSON.stringify(arena.frame(false))))
+ assert.ok(guest.win&&!arena.win)
+ assert.equal(guest.kills,7)
+}
+console.log('Passed drops, landing, weapon slots, shields and 2–4 player arena sync')
+
+// A slow frame must release movement but still process a guest's quick tap once.
+const {Room,codeOK,roomCode}=await import('../docs/rooms.js')
+const host=new Room(0,'',{})
+assert.ok(codeOK(roomCode(host.code.toLowerCase())))
+host.match=new Arena([0,1],0,()=>{})
+host.links=[{seat:1,stamp:performance.now()-600,open:false}]
+host.inputs[1]={...idle,forward:1,jump:true}
+host.tick(.08,{...idle})
+assert.equal(host.match.actors[1].air,2)
+assert.equal(host.inputs[1].forward,0)
+assert.equal(host.inputs[1].jump,false)
+host.tick(.04,{...idle})
+assert.equal(host.match.actors[1].air,2)
+console.log('Passed room code and delayed guest tap checks')

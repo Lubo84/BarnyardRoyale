@@ -1,8 +1,24 @@
-# Barnyard Royale
+# Tommy’s Barnyard Royale
 
-[Play Barnyard Royale](https://lubo84.github.io/BarnyardRoyale/)
+[Play Tommy’s Barnyard Royale](https://lubo84.github.io/BarnyardRoyale/)
 
-A solo farmyard battle royale with 39 bots, nine districts and a ten-minute limit. Choose Hamish, Rocco or Angus and try to keep your suit clean.
+Skydive over nine districts in a solo battle against 39 bots or challenge friends at Tommy’s Ranch. Rounds last up to ten minutes. Choose Hamish, Rocco or Angus and try to keep your suit clean.
+
+## The Crop Hopper update · v3.0
+
+Ride the flying tractor and its hay wagon. Hit **Space** or tap **Skydive** to jump, then press again to open your patchwork chute. Steer with WASD or the touch stick. The chute opens automatically near the ground.
+
+Run over loot to equip it. Press **E** or tap **Swap** to cycle through collected weapons. Number keys **1–4** select the Corn Blaster, rapid-fire Pea Sprayer, close-range Pumpkin Popper or long-range Carrot Scout. Look for milk to add 50 shield and boots for a 16-second speed boost.
+
+### Play with friends
+
+1. Choose an agent, open **Play with friends** and select **Create room**.
+2. Share the invite link or room code privately with up to three friends. Each guest selects **Join room**.
+3. Once everyone appears in the Hayloft, the host selects **Start match**. The first player to seven KOs wins. At ten minutes, ties go to health, then distance to the centre.
+
+Friends mode has no bots. Players reboot after each knockout. The host runs the game, so keep the host tab visible and the device awake. The menu and map leave the round running. Leaving as host closes the room.
+
+Room setup uses the public PeerJS service and game traffic uses WebRTC. Direct connections can share network addresses with other players. Invite only people you trust. If the service or network blocks a connection, try a different network or play solo. No chat or microphone is used.
 
 ## The County Fair update · v2.1
 

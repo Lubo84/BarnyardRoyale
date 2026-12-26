@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Barnyard Royale</title>
+<title>Tommy’s Barnyard Royale</title>
+<meta property="og:title" content="Tommy’s Barnyard Royale">
+<meta property="og:image" content="https://lubo84.github.io/BarnyardRoyale/agents.webp">
+<meta name="description" content="Jump from the Crop Hopper, grab a veggie blaster and battle your friends at Tommy’s Ranch.">
+<meta property="og:description" content="Suit up and skydive into a farmyard showdown. Play solo or bring up to three friends.">
 <meta name="theme-color" content="#071539">
 <link rel="preload" as="image" href="./agents.webp">
 <link rel="stylesheet" href="style.css">
@@ -26,7 +30,7 @@
 <div id="rules"><b>40 AGENTS</b> • 10 MIN MAX</div>
 <div class="score"><svg><use href="#trophy"/></svg><span id="wins">0 WINS</span></div>
 <div class="lobby">
-<h1><span>BARNYARD</span><span>ROYALE</span></h1>
+<h1><strong>TOMMY’S</strong> <span>BARNYARD</span><span>ROYALE</span></h1>
 <div class="picker">
 <div class="label">CHOOSE YOUR AGENT</div>
 <div class="cards">
@@ -35,6 +39,7 @@
 <button aria-pressed="false" class="bull"><i></i><b>ANGUS</b></button>
 </div>
 <button class="action" id="start"><svg><use href="#play"/></svg>PLAY SOLO</button>
+<button class="action" id="friends"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M15 13q7-1 7 8"/></svg>PLAY WITH FRIENDS</button>
 <button class="guide" id="guide"><svg><use href="#pad"/></svg>HOW TO PLAY</button>
 </div></div>
 </section>
@@ -45,6 +50,8 @@
 <section id="playfield" hidden>
 <button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></svg></button>
 <button id="map" aria-label="Open map" title="Map (M)"></button>
+<button id="switch" aria-label="Switch weapon"></button>
+<button id="drop"></button>
 <div id="touch">
 <div id="stick"><i></i></div>
 <button id="blast" aria-label="Fire"><svg><use href="#fire"/></svg></button>

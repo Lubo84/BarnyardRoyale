@@ -186,6 +186,23 @@ export function prop(o,far){
 }
 export function pack(type,far=false){
  const s=new Shape(),box=s.box.bind(s),col=[0xf74549,0xaf4afb,0x1bcbf0,0xffb920][type]
+ if(type>=4&&type<=6)return special(s,type-3,0,0,0)
+ if(type===7){
+  s.tube([0,-.42,0],[0,.19,0],.28,.28,cream)
+  s.tube([0,.19,0],[0,.31,0],.28,.16,cream)
+  s.tube([0,.31,0],[0,.42,0],.18,.18,0x217bd1)
+  s.tube([0,-.24,0],[0,.06,0],.29,.29,0x32c8ff)
+  return s
+ }
+ if(type===8){
+  for(let j of [-1,1]){
+   box(j*.21,0,0,.35,.59,.36,0xf53d76)
+   box(j*.21,-.21,-.14,.36,.26,.66,0xf53d76)
+   box(j*.21,-.36,-.14,.38,.08,.68,ink)
+   box(j*.21,.21,0,.38,.1,.4,gold)
+  }
+  return s
+ }
  box(0,0,0,.84,.62,.64,type===0?cream:col)
  if(far)return s
  for(let t of [-1,1]){
@@ -212,7 +229,7 @@ export function grassPatch(seed){
  }
  return s
 }
-export function suit(k,part,low=false,power=false){
+export function suit(k,part,low=false,power=false,gun=0,pose=0){
  let s=new Shape(),ball=(x,y,z,w,h,d,col,n=12,tilt)=>s.ball(x,y,z,w,h,d,col,low?6:n,tilt),tube=(a,b,r,R,c,n=12)=>s.tube(a,b,r,R,c,low?6:n),box=s.box.bind(s)
  let jacket=[0x283764,0x911e3a,0x35334c][k],lapel=[0x485886,0xc63548,0x565572][k],trouser=[0x1e294b,0x541327,0x26263a][k],tie=[0xe91c36,ink,gold][k]
  let fur=[0xff9383,0xfff3d7,0xfff3d7][k],hand=[0xf48a79,0xffac25,0x292539][k],black=0x0b0d20
@@ -276,14 +293,18 @@ export function suit(k,part,low=false,power=false){
   // Raised two-handed stance
   for(let j of [-1,1]){
    let shoulder=[j*.32,1.27,0],elbow=[j*.438,1.039,-.185],wrist=j===1?[.391,1.22,-.531]:[.297,1.19,-.734]
+   if(pose===2){elbow=[j*.64,1.27,.08];wrist=[j*.97,1.29,.21]}
+   if(pose===3){elbow=[j*.56,1.4,.02];wrist=[j*.56,1.76,-.02]}
+   if(pose===1){elbow=[j*.49,1.04,.02];wrist=[j*.43,.77,-.12]}
    tube(shoulder,elbow,.126,.104,jacket)
    ball(...elbow,.108,.115,.111,jacket);tube(elbow,wrist,.108,.082,jacket)
    let cuff=wrist.map((v,i)=>v+(elbow[i]-v)*.16)
    tube(cuff,wrist,.09,.086,cream)
    ball(...wrist,.1,.086,.104,hand)
-   if(!low)for(let i=0;i<3;i++)ball(j*.514,1.075+i*.022,-.228-i*.045,.015,.014,.015,gold,7)
+   if(!low&&!pose)for(let i=0;i<3;i++)ball(j*.514,1.075+i*.022,-.228-i*.045,.015,.014,.015,gold,7)
   }
  }else if(part==='gun'){
+  if(gun)return special(s,gun,.4,1.32,-.52)
   let green=power?0x934ae2:0x4e9122
   tube([.402,1.3,.064],[.4,1.314,-1.195],.086,.1,ink)
   box(.4,1.265,-.187,.213,.237,.47,green)
@@ -398,6 +419,91 @@ export function gateway({id,left,right,ground}){
   ball(-.35,7.31,0,.58,.24,.6,leaf,9,-.4)
   for(let i=-1;i<=1;i++)ball(i*.52,6.11,0,.68,.99-.17*Math.abs(i),.89-.2*Math.abs(i),fruit,10)
   for(let j of [-1,1])ball(-.57,6.5,j*.65,.14,.23,.13,white,6,-.38)
+ }
+ return s
+}
+
+// The Crop Hopper, built in wagon coordinates. The nose points down -Z.
+export function hopper(){
+ const s=new Shape(),box=s.box.bind(s),tube=s.tube.bind(s),ball=s.ball.bind(s)
+ const red=0xdc2824
+ box(0,-.33,-1,2.32,.54,6.7,ink)
+ box(0,.32,-3.3,2.38,1.51,3.76,red)
+ box(0,1.15,-3.3,2.52,.19,3.83,0xff5343)
+ box(0,.35,-5.21,1.91,1.3,.13,ink)
+ for(let i=-4;i<=4;i++)box(.19*i,.34,-5.3,.08,1,.07,cream)
+ box(0,.94,-1.13,2.52,1.92,2.24,red)
+ box(0,2.27,-1.13,2.46,1.51,2.14,0x317ba1)
+ box(0,3.13,-1.13,2.97,.26,2.61,red)
+ box(0,3.28,-1.13,2.48,.12,2.13,cream)
+ tube([0,3.32,-1.1],[0,3.67,-1.1],.26,.19,gold)
+ tube([.83,1,-3.13],[.83,3,-3.13],.17,.18,ink)
+ box(.83,3,-3.13,.46,.15,.46,iron)
+ for(let j of [-1,1]){
+  for(let z of [-2.12,-.11])box(1.2*j,2.4,z,.13,1.36,.13,red)
+  ball(.95*j,.85,-5.26,.22,.22,.16,cream)
+  for(let z of [-3.91,-.55]){
+   let r=z<-2?.85:1.41
+   tube([1.07*j,-.16,z],[1.98*j,-.16,z],r,r,ink,18)
+   tube([1.98*j,-.16,z],[2.08*j,-.16,z],r*.66,r*.64,red,14)
+   tube([2.09*j,-.16,z],[2.21*j,-.16,z],.29,.28,gold,10)
+   for(let i=0;i<12;i++){
+    const a=i*PI/6
+    tube([j*1.23,-.16+r*cos(a),z+r*sin(a)],[j*1.87,-.16+r*cos(a),z+r*sin(a)],.109,.109,0x344563,5)
+   }
+  }
+  box(4.16*j,.66,-1.5,6.09,.25,2.03,red,.12*j)
+  for(let x of [5.7,6.24])box(x*j,.66+(x-4.16)*.12,-1.5,.28,.27,2.05,cream,.12*j)
+  box(7.09*j,1.38,-1.5,.22,1.1,2.06,gold,.12*j)
+  tube([j*1.21,-.34,-1.5],[j*5,.66,-1.5],.09,.09,ink)
+  tube([j*4.3,.71,-1.4],[j*4.3,.71,-2.86],.48,.29,gold)
+ }
+ box(0,0,3.19,3.1,.36,3.82,wood)
+ for(let j of [-1,1]){
+  for(let z of [1.4,3.2,4.94])box(j*1.48,.69,z,.16,1.51,.16,wood)
+  for(let y of [.43,.91,1.34])box(j*1.51,y,3.19,.11,.31,3.82,0xca7332)
+  box(j*.99,.59,3.19,.91,.91,3.44,gold)
+  for(let z of [2.45,4.04])box(j*.99,.59,z,.93,.94,.1,wood)
+  box(j*1.24,.28,5.13,.35,.31,.16,red)
+ }
+ for(let i=0;i<7;i++)box((i-3)*.38,-.07,5.16,.28,.22,.14,i%2?ink:gold)
+ return s
+}
+export function propeller(){
+ const s=new Shape()
+ for(let i=0;i<3;i++){
+  let a=i*tau/3
+  s.box(-sin(a)*.86,cos(a)*.86,0,.27,1.77,.12,ink,a)
+  s.box(-sin(a)*1.56,cos(a)*1.56,0,.29,.28,.13,cream,a)
+ }
+ s.ball(0,0,0,.29,.29,.38,0xd82b28,8)
+ return s
+}
+export function parachute(){
+ const s=new Shape()
+ for(let i=-4;i<=4;i++){
+  let x=i*.505,y=4.48-.061*i*i
+  s.ball(x,y,0,.43,.38,1.08,i%2?cream:i===0?gold:0xdf3534,9,-i*.19)
+  if(i%2===0)for(let j of [-1,1])s.tube([Math.sign(i)*.34,1.24,0],[x,y,j*.74],.016,.02,ink,4)
+ }
+ return s
+}
+function special(s,g,x,y,z){
+ let color=[gold,0x59d232,0xfd6220,0x07bdda][g]
+ s.box(x,y,z,.29,.29,.86,color)
+ s.box(x,y-.17,z+.18,.16,.36,.18,ink)
+ s.tube([x,y,z+.33],[x,y,z-.76],.113,.103,ink,8)
+ if(g===1){
+  for(let i=0;i<4;i++)s.ball(x,y+.16,z-.22+i*.155,.107,.107,.107,0x9df856,6)
+  s.tube([x,y,z-.36],[x,y,z-.64],.167,.167,0x1c9748)
+ }else if(g===2){
+  for(let i=0;i<7;i++)s.ball(x+.135*sin(i*tau/7),y+.135*cos(i*tau/7),z-.39,.127,.127,.29,0xff711c,7)
+  s.box(x,y+.24,z-.46,.1,.19,.13,0x44913a)
+ }else{
+  s.tube([x,y,z-.32],[x,y,z-.69],.17,.09,0xf96713)
+  s.tube([x,y+.24,z+.21],[x,y+.24,z-.31],.113,.136,ink)
+  s.tube([x,y+.24,z+.22],[x,y+.24,z+.23],.084,.084,0x52f2ff)
+  s.box(x,y+.17,z,.084,.11,.26,iron)
  }
  return s
 }

@@ -1,3 +1,5 @@
+import {guns,tints,items} from './kit.js'
+import {route} from './flight.js'
 import {render,mapImage} from './render.js'
 import {height,places,nearest} from './island.js'
 import {clock,LIMIT} from './match.js'
@@ -37,22 +39,29 @@ function storm(){
 export function draw(m,showHud=true){
  game=m
  const a=m.me
- u=sin(a.yaw);v=cos(a.yaw)
+ let cameraYaw=a.yaw+(a.air===1?.82:0)
+ u=sin(cameraYaw);v=cos(cameraYaw)
  F=min(.88*H,1.19*W);hor=H*.35+clamp((height(a.x+u*12,a.z-v*12)-height(a.x,a.z))*.031,-.092,.083)*H
  dist=4.05;side=min(1.04,1.08*W/H);cy=2.62+a.y*.68+height(a.x,a.z)
+ if(a.air){
+  const ride=a.air===1
+  F=min(.82*H,ride?.92*W:1.23*W)
+  dist=ride?16:8;side=0;hor=H*.19
+  cy=a.y+height(a.x,a.z)+(ride?6.9:5.25)
+ }
  cx=a.x-u*dist+v*side;cz=a.z+v*dist+u*side
  let ratio=min(1.35,devicePixelRatio,Math.sqrt(890000/(W*H)))
  render(m,c,W,H,F,hor,cx,cy,cz,u,v,ratio)
  storm()
- for(let q of m.loot){
+ if(!a.air)for(let q of m.loot){
   let p=project(q.x,.75,q.z)
   if(p.d<2||p.d>66||p.x<0||p.x>W)continue
   if((q.type===3||p.d<24)&&!m.clear(a,{x:q.x,z:q.z,y:-.52}))continue
-  let col=['#ff5155','#c058ff','#2be7ff','#ffdf24'][q.type]
+  let col=tints[q.type]
   if(q.type===3){let g=shade(0,p.y-12*p.s,0,p.y,'#ffff5500','#ffcc2077');rect(p.x-.38*p.s,p.y-12*p.s,.76*p.s,12*p.s,g)}
   if(p.d>24)continue
-  if(p.d<12&&p.y>H*.53&&abs(p.x-W*.5)<W*.26){
-   label(['HEALTH','SUPER CORN','HAY','GOLD SUPPLY'][q.type],p.x,p.y+min(p.s*.54,58),14,'white','center',3)
+  if(p.d<15&&p.y>H*.43&&abs(p.x-W*.5)<W*.26){
+   label(items[q.type].toUpperCase(),p.x,p.y+min(p.s*.54,58),14,'white','center',3)
   }
   let size=p.s*.81,g=c.createRadialGradient(p.x,p.y,.33*size,p.x,p.y,size);g.addColorStop(0,col+'58');g.addColorStop(1,col+'00');oval(p.x,p.y,size,size,g)
  }
@@ -60,7 +69,7 @@ export function draw(m,showHud=true){
   let b=project(shot.x,shot.y,shot.z),e=project(shot.tx,shot.ty,shot.tz)
   if(b.d<.25||e.d<.25)continue
   c.globalAlpha=clamp(shot.life*10,0,1)
-  let col=shot.mine?shot.boost?'#e978fb':'#ffbd00':'#ff5f26'
+  let col=shot.mine?shot.boost?'#e978fb':guns[shot.gun||0]?.color||gold:'#ff5f26'
   let t=clamp(shot.life/.095,0,1),x=e.x+(b.x-e.x)*t,y=e.y+(b.y-e.y)*t
   line(x,y,e.x,e.y,shot.mine?4:3,col);line(x,y,e.x,e.y,1.5,'#ffffce')
   if(t<.48)continue
@@ -87,14 +96,15 @@ function hud(m,a){
   }
  }
  for(let b of m.actors){
-  if(!b.id||!b.hp)continue
-  let p=project(b.x,2.23,b.z)
-  if(p.d<2||p.d>59||p.x<0||p.x>W||!m.clear(a,b))continue
+  if(b===a||!b.hp||b.air||a.air)continue
+  let p=project(b.x,2.23+b.y,b.z)
+  if(p.d<2||p.d>max(59,guns[a.gun].range)||p.x<0||p.x>W||!m.clear(a,b))continue
   let w=clamp(p.s*1.17,28,64)
   rect(p.x-w/2-2,p.y-2,w+4,8,dark,2);rect(p.x-w/2,p.y,w*b.hp/b.max,4,b===m.lock?gold:'#ff5351')
   if(b===m.lock||p.d<16)label(b.name,p.x,p.y-12,15,'white','center',3)
  }
- for(let q of m.labels){let p=project(q.x,q.y,q.z);if(p.d>0)label(q.text,p.x+27,p.y-24,25,gold,'center',4)}
+ for(let q of m.labels){if(q.owner!==a.id)continue;let p=project(q.x,q.y,q.z);if(p.d>0)label(q.text,p.x+27,p.y-24,25,gold,'center',4)}
+ if(!a.air){
  let lock=m.lock?.hp>0&&!m.lock.protection?m.lock:null
  let aim=lock?project(lock.x,lock.y+1.32,lock.z):project(a.x+u*18,1.25,a.z-v*18)
  c.save();c.translate(aim.x,aim.y)
@@ -105,45 +115,52 @@ function hud(m,a){
   c.beginPath();c.arc(0,0,23,-PI/2,PI*(1.5-2*m.reload/1.25));c.lineWidth=6;c.strokeStyle=dark;c.stroke();c.lineWidth=3;c.strokeStyle=gold;c.stroke()
  }
  oval(0,0,2.5,2.5,lock?gold:'white');c.restore()
+ }
  c.save();c.translate(X,Y)
  oval(0,0,R+4,R+4,ink);oval(0,0,R+1,R+1,'#fff')
  c.beginPath();c.arc(0,0,R,0,PI*2);c.clip();rect(-R,-R,R*2,R*2,'#6c4293')
- let k=R/257
+ let k=R/(m.online?93:257)
  c.drawImage(mapImage(),-256*k,-256*k,512*k,512*k)
  c.fillStyle='#5a178b94';c.beginPath();c.rect(-R,-R,2*R,2*R);c.arc(0,0,m.zone*k,0,PI*2);c.fill('evenodd')
  c.strokeStyle='#fff7dc';c.lineWidth=1.5;c.beginPath();c.arc(0,0,m.zone*k,0,PI*2);c.stroke()
  for(let p of places){oval(p[0]*k,p[1]*k,2,2,'#46302b')}
  if(m.supply){let p=m.supply;rect(p.x*k-4,p.z*k-4,8,8,ink);rect(p.x*k-3,p.z*k-3,6,6,gold)}
- for(let q of m.actors)if(q.id&&q.hp>0){oval(q.x*k,q.z*k,2.45,2.45,dark);oval(q.x*k,q.z*k,1.8,1.8,'#ff513c')}
+ for(let q of m.actors)if(q!==a&&q.hp>0){oval(q.x*k,q.z*k,2.45,2.45,dark);oval(q.x*k,q.z*k,1.8,1.8,'#ff513c')}
  if(m.pin)marker(m.pin.x*k,m.pin.z*k,5)
  c.translate(a.x*k,a.z*k);c.rotate(a.yaw);poly('#ffffff5e',-19,-29,19,-29,0,0);poly(ink,0,-11,-8,7,0,4,8,7);poly('white',0,-8,-5,5,0,2,5,5);c.restore()
  let left=document.getElementById('pause').offsetLeft,top=document.getElementById('pause').offsetTop
  c.save();c.translate(left+52,top);c.scale(unit,unit)
- rect(0,0,150,38,ink,8);label(m.alive+' LEFT',37,19,19);rect(74,8,2,22,'#ffffff55');label(m.kills+(m.kills===1?' KO':' KOs'),112,19,19,gold)
+ rect(0,0,150,38,ink,8);label(m.alive+(m.online?' IN':' LEFT'),37,19,19);rect(74,8,2,22,'#ffffff55');label(m.kills+(m.kills===1?' KO':' KOs'),112,19,19,gold)
  c.restore()
  let bw=min(W*.3,240*unit),by=H-55*unit,bx=left+4
  if(touch){by=top+(small?45:55);bw=min(175,W*.42)}
  let bh=touch?22:32
  rect(bx,by,bw,bh,ink,6);rect(bx+4,by+4,(bw-8)*a.hp/a.max,bh-8,a.hp<35?'#ff4839':'#2edc83',3)
  label('+  '+Math.ceil(a.hp)+' / '+a.max,bx+10,by+bh/2,touch?15:20,'white','left',3)
- let msg=a.boost>0?'SUPER CORN  '+Math.ceil(a.boost)+'s':'CORN BLASTER'
+ let gun=guns[a.gun],msg=gun.name.toUpperCase(),ammo=m.ammo+' / '+gun.mag
+ if(a.shield)label('◆ '+a.shield,bx+bw-9,by+bh/2,15,cyan,'right',3)
  if(touch){
-  label((m.reload>0?'RELOADING':m.ammo+' / 24')+'   '+msg,bx,by+36,15,gold,'left',3)
+  label((m.reload>0?'RELOADING':ammo)+'   '+msg,bx,by+36,15,gold,'left',3)
  }else{
   label(namesCaps(a.kind),bx,by-18,23,'white','left',4)
   c.save();c.translate(W-22,H-20);c.scale(unit,unit);rect(-242,-67,242,67,ink,10)
   label('Q    HAY  ×'+m.hay,-229,-34,20,'white','left');rect(-140,-54,2,42,'#fff5')
-  label(msg,-69,-47,17,a.boost>0?'#e08bff':gold);label(m.reload>0?'RELOADING':m.ammo+' / 24',-69,-20,22);c.restore()
+  label(msg,-69,-47,17,a.boost>0?'#e08bff':gold);label(m.reload>0?'RELOADING':ammo,-69,-20,22);c.restore()
  }
  if(!small){
   let t=H-32,txt='WASD  Move     •     Mouse  Aim     •     Click  Fire     •     Space  Jump     •     Q  Build     •     M  Map'
-  if(!touch&&W>1200)label(txt,W/2,t,16,'white','center',3)
+  if(!touch&&W>1200&&!a.air)label(txt,W/2,t,16,'white','center',3)
  }
  let lives=m.t<420?a.respawns:0
  let place=nearest(a.x,a.z)[2].toUpperCase()
- let status=outside?'RUN TO SAFETY':m.storm.moving?'STORM CLOSING':'STORM IN '+clock(m.storm.wait)
+ let status=outside?'RUN TO SAFETY':m.online?'FIRST TO 7 KOs':m.storm.moving?'STORM CLOSING':'STORM IN '+clock(m.storm.wait)
  let y=touch?by+55:top+52
- label(lives?lives+' REBOOTS   •   '+clock(420-m.t):'FINAL LIFE',bx,y,small?14:17,lives?'#88edff':'#ffdf44','left',3)
+ if(a.boots>0||a.boost>0||a.protection>0){
+  let text=[a.boots>0?'SPEED '+Math.ceil(a.boots)+'s':'',a.boost>0?'POWER '+Math.ceil(a.boost)+'s':'',a.protection>0?'SAFE '+Math.ceil(a.protection)+'s':''].filter(Boolean).join('  ')
+  label(text,bx,y+19,14,cyan,'left',3)
+ }
+ if(m.online)label(m.actors.filter(q=>q.hp>0).map(q=>'P'+(q.id+1)+'  '+q.kills).join('   '),bx,y,15,cyan,'left',3)
+ else label(lives?lives+' REBOOTS   •   '+clock(420-m.t):'FINAL LIFE',bx,y,small?14:17,lives?'#88edff':'#ffdf44','left',3)
  let ty=W>630?top+18:max(145,top+128)
  if(W>630){
   rect(W/2-117,ty-17,234,36,outside?'#c92641':ink,8)
@@ -153,7 +170,14 @@ function hud(m,a){
   label(clock(LIMIT-m.t)+'    '+status,W/2,ty,16,outside?'#ffdf42':'white','center',4)
   label(place,W/2,ty+23,16,'white','center',4)
  }
- if(m.until>m.t)label(m.note,W*.5,H*.65,small?min(16,W/24):23,gold,'center',4)
+ if(a.air){
+  const riding=a.air===1
+  const hint=riding?'CROP HOPPER   •   '+Math.ceil(route(m).remaining)+'s':(a.air===2?'FREEFALL':'GLIDING')+'   •   '+Math.ceil(a.y)+' m'
+  const action=a.air===3?(touch?'STEER WITH LEFT THUMB':'WASD  TO STEER'):(touch?'TAP':'SPACE')+(riding?'  TO SKYDIVE':'  TO OPEN CHUTE')
+  const py=H*(small?.76:.73),pw=min(236,W*.57)
+  rect((W-pw)/2,py-19,pw,56,ink,10)
+  label(hint,W/2,py-3,16,cyan);label(action,W/2,py+20,small?16:20,gold)
+ }else if(m.until>m.t)label(m.note,W*.5,H*.65,small?min(16,W/24):23,gold,'center',4)
  else if(touch&&m.t<4.2)label('Swipe to aim  •  Hold to fire',W*.5,H*.74,15,'white','center',3)
  if(m.pin&&!outside){
   let dir=wrap(angle(a,m.pin)-a.yaw)
@@ -164,7 +188,7 @@ function hud(m,a){
   poly(cyan,0,-9,-7,6,0,3,7,6);c.restore()
   label(range+' m',px+9,py,15,cyan)
  }
- if(outside){
+ if(outside&&!a.air){
   let dir=angle(a,{x:0,z:0})-a.yaw
   c.save();c.translate(W/2,H*.56);c.rotate(dir);poly(gold,0,-34,-13,-12,0,-16,13,-12);c.restore()
  }
@@ -194,8 +218,12 @@ export function atlas(m){
  c.drawImage(mapImage(),-size/2,-size/2,size,size)
  c.fillStyle='#53218bad';c.beginPath();c.rect(-size/2,-size/2,size,size);c.arc(0,0,m.zone*k,0,PI*2);c.fill('evenodd')
  c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.arc(0,0,m.zone*k,0,PI*2);c.stroke()
+ if(m.me.air===1){
+  const d=route(m).span*k
+  c.save();c.rotate(m.course);c.setLineDash([8,5]);line(0,d,0,-d,3,'white');poly(gold,0,-d,-8,-d+15,8,-d+15);c.restore()
+ }
  for(let o of m.props)if(o.type==='barn')rect((o.x-6.5)*k,(o.z-5.5)*k,13*k,11*k,'#9c4729')
- for(let b of m.actors)if(b.id&&b.hp>0){
+ for(let b of m.actors)if(b!==m.me&&b.hp>0){
   oval(b.x*k,b.z*k,4.1,4.1,dark);oval(b.x*k,b.z*k,2.75,2.75,'#ff4f40')
  }
  for(let l of m.loot)if(l.type===3){rect(l.x*k-5,l.z*k-5,10,10,dark,2);rect(l.x*k-3,l.z*k-3,6,6,gold,1)}

@@ -2,14 +2,14 @@ import {hardware} from './gpu.js'
 let gpu=null
 if(typeof WebGL2RenderingContext!=='undefined')try{gpu=hardware()}catch{}
 import {height,places,seedRandom,arches} from './island.js'
-import {Shape,suit,pack,prop,grassPatch,gateway} from './models.js'
+import {Shape,suit,pack,prop,grassPatch,gateway,hopper,propeller,parachute} from './models.js'
 import {ray} from './match.js'
 let cost=0,frames=0,budget=700000,wasm,at,world=null,frame,meshCache=new Map(),chunks=[],plane=document.createElement('canvas'),ctx=plane.getContext('2d'),sky=new Image(),land
 sky.src='sky.webp'
 let {cos,sin,hypot,min,max,abs,PI,floor}=Math
 export const ready=gpu?Promise.resolve():fetch('./pasture.wasm').then(r=>r.arrayBuffer()).then(bytes=>WebAssembly.instantiate(bytes)).then(({instance})=>{
  wasm=instance.exports;at=wasm.base()
- wasm.memory.grow(200)
+ wasm.memory.grow(230)
 })
 function push(key,s){
  if(gpu){let info=gpu.upload(s);meshCache.set(key,info);return info}
@@ -168,6 +168,7 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
  for(let o of m.props){
   if(!visible(o.x,o.z,o.type==='hay'?3:10,gpu?164:142))continue
   let {x,z,type,h,ground,seed}=o,d2=(cx-x)**2+(cz-z)**2,far=d2>(type==='tree'?29:type==='hay'||type==='wall'?29:44)**2
+  if(hero.air&&hero.y>20)far=true
   if(d2>175**2||o.gone)continue
   if(d2<144&&h>1.2&&ray(o,cx,cz,hero.x-cx,hero.z-cz,1)<1)continue
   let yaw=0,sc=1
@@ -183,7 +184,7 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
   if(visible(a.x,a.z,8,120))model(get('gate'+a.id,()=>gateway(a)),a.x,a.ground,a.z,a.yaw)
  }
  let sx=floor(cx/5),sz=floor(cz/5)
- for(let i=sx-5;i<=sx+5;i++)for(let j=sz-5;j<=sz+5;j++){
+ if(!hero.air)for(let i=sx-5;i<=sx+5;i++)for(let j=sz-5;j<=sz+5;j++){
   let x=i*5+2.5,z=j*5+2.5
   if(!visible(x,z,4,gpu?19:14)||abs(x)<3||abs(z)<3||abs(hypot(x,z)-150)<3||hypot(x-cx,z-cz)>21)continue
   let k=abs(i*17+j*23)%5
@@ -196,21 +197,36 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
   let info=get('pack'+q.type+far,()=>pack(q.type,far))
   model(info,q.x,q.ground+.73+.12*sin(m.t*2.5+q.x),q.z,m.t*1.6,q.type===3?1.5:1)
  }
+ const rider=m.actors.find(a=>a.air===1&&a.hp)
+ if(rider){
+  const {x,z,yaw}=rider,y=height(x,z)+rider.y-.2
+  model(get('hopper',hopper),x,y,z,yaw)
+  for(let j of [-1,1])model(get('propeller',propeller),x+cos(yaw)*j*4.3+sin(yaw)*3,y+.71,z+sin(yaw)*j*4.3-cos(yaw)*3,yaw,1,0,0,0,m.t*16*j)
+ }
  for(let b of m.actors){
+  if(b.air===1&&b!==hero)continue
   if(!b.hp||(!visible(b.x,b.z,1.6,95)&&b!==hero))continue
   let y=height(b.x,b.z),k=b.kind,low=hypot(cx-b.x,cz-b.z)>13
   let stride=b.y>.35?.47:sin(b.phase)*b.walk*.56,bob=abs(stride)*.09
   let recoil=clippedKick(b.kick)
   let key='actor'+k+low
-  if(b!==hero)model(meshCache.get('shadow'),b.x,y,b.z,b.yaw,1,0,2)
+  if(b.air===3)model(get('parachute',parachute),b.x,y+b.y,b.z,b.yaw,1,0,0,0,.035*sin(m.t*3))
+  if(b!==hero&&!b.air)model(meshCache.get('shadow'),b.x,y,b.z,b.yaw,1,0,2)
   function part(name,x,h,z,pitch=0,yaw=b.yaw,power=false){
-   const id=key+name+power,info=meshCache.get(id)||push(id,suit(k,name,low,power))
+   let gun=name==='gun'?b.gun||0:0,pose=name==='body'?b.air||0:0
+   const id=key+name+power+gun+pose,info=meshCache.get(id)||push(id,suit(k,name,low,power,gun,pose))
+   if(b.air===1)z+=3.15
+   if(b.air===2){
+    const relative=h-1
+    h=1+relative*cos(-1.05)-z*sin(-1.05)
+    z=relative*sin(-1.05)+z*cos(-1.05);pitch-=1.05
+   }
    let sway=name==='leg'?0:.021*stride
    model(info,b.x+cos(b.yaw)*(x+sway)-sin(b.yaw)*z,y+b.y+h+bob,b.z+cos(b.yaw)*z+sin(b.yaw)*(x+sway),yaw,1,pitch,0,b.flash>0?72:b.protection>0?28:0)
   }
   for(let j of [-1,1])part('leg',j*.132,.79,0,j*stride)
   part('body',0,0,0,0,b.yaw+.045*stride)
-  part('gun',0,0,recoil*.55,recoil*.55,b.yaw,b.boost>0)
+  if(!b.air)part('gun',0,0,recoil*.55,recoil*.55,b.yaw,b.boost>0)
   part('head',0,1.663+.009*sin(m.t*4),-.019,-.046,b.yaw+.11*sin(m.t*1.9)+.089*stride)
  }
  for(let a of chunks)if(visible(a.x,a.z,23,196)){
@@ -220,13 +236,20 @@ export function render(m,c,W,H,F,hor,cx,cy,cz,u,v,scale){
  if(!gpu)ctx.putImageData(frame,0,0)
  c.fillStyle='#8bdfff';c.fillRect(0,0,W,H)
  if(sky.naturalWidth){
-  let width=max(1.9*F,hor*3.63),h=width*sky.height/sky.width
+  const edge=hor+F*max(.055,(cy+4)/176)
+  let width=max(1.9*F,edge*2.25),h=width*sky.height/sky.width
   let x=W/2-width*.66-((hero.yaw/PI)%2)*width
   x-=Math.ceil(x/(2*width))*2*width
   for(;x<W;x+=width*2){
-   c.drawImage(sky,x,hor+.055*F-h,width+1,h)
-   c.save();c.translate(x+width*2,0);c.scale(-1,1);c.drawImage(sky,0,hor+.055*F-h,width+1,h);c.restore()
+   c.drawImage(sky,x,edge-h,width+1,h)
+   c.save();c.translate(x+width*2,0);c.scale(-1,1);c.drawImage(sky,0,edge-h,width+1,h);c.restore()
   }
+ }
+ if(hero.air){
+  const edge=hor+F*max(.055,(cy+4)/176)
+  const fog=c.createLinearGradient(0,edge-F*.078,0,edge+F*.02)
+  fog.addColorStop(0,'#92cafa00');fog.addColorStop(.83,'#94d1f8');fog.addColorStop(1,'#8bdfff')
+  c.fillStyle=fog;c.fillRect(0,edge-F*.078,W,F*.11)
  }
  c.drawImage(gpu?gpu.canvas:plane,0,0,W,H)
  if(!gpu){
