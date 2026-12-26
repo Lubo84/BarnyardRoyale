@@ -127,7 +127,7 @@ function connect(code){
    menu('FIRST TO 7 KOs','THE HAYLOFT','<small>'+msg+'</small><p class="roomCode">'+session.code.slice(0,5)+' '+session.code.slice(5)+'</p>'+(session.host?'<button class="guide" id="invite">COPY INVITE LINK</button>':'')+list+'<p>Keep this tab open. The match stays live while the menu or map is open.</p>',session.host?(kinds.length>1?'START MATCH':'WAITING FOR FRIENDS'):'READY',()=>session.start(),'LEAVE ROOM',lobby)
    $('primary').disabled=!session.host||kinds.length<2
    if(session.host)$('invite').onclick=async()=>{
-    const link=location.origin+location.pathname+'?v=310#room='+session.code
+    const link=location.origin+location.pathname+'?v=311#room='+session.code
     try{await navigator.clipboard.writeText(link);if($('invite'))$('invite').textContent='LINK COPIED!'}
     catch{if($('invite'))$('invite').textContent='SHARE THE CODE ABOVE'}
    }
@@ -277,20 +277,22 @@ function redraw(){
  }
  if($('qty').textContent!==String(match.hay))$('qty').textContent=match.hay}
 window.addEventListener('resize',()=>{resize();if(match){redraw();if(mode==='map')atlas(match)}})
-function frame(t){
- requestAnimationFrame(frame)
+// Use monotonic time for the match, independent of when the display repaints.
+// Slow displays get extra simulation ticks without drawing additional frames.
+function advance(t,paint){
  if(mode!=='running'&&!(match?.online&&['paused','map'].includes(mode)))return
- let dt=Math.max(0,(t-last)*.001);last=Math.max(last,t)
- // Don't fast-forward through a suspended tab or lose a tap on a zero-time frame.
  if(document.hidden&&!match.online)return
- // Discard the excess time from a slow frame instead of simulating a long burst.
- dt=Math.min(dt,match.online ? .25 : .18)
- if(!dt)return
+ const elapsed=t-last
+ if(elapsed<=0||(!paint&&elapsed<45))return
+ last=t
+ // Never replay a suspended browser's entire backlog of inputs and attacks.
+ let dt=elapsed>1200 ? .05 : Math.min(elapsed/1000,.9)
  const k=name=>keys[name]?1:0
  const input={right:moveX+k('KeyD')-k('KeyA'),forward:moveY+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),turn:k('ArrowRight')-k('ArrowLeft'),jump,build,slot,fire:!!(fire||tap||keys.KeyF)}
  build=false;slot=null;jump=tap=false
  if(match.online){
   room.tick(dt,input)
+  if(!paint)return
   if(mode==='running')redraw()
   else if(mode==='map'&&t-(room.mapTime||0)>200){redraw();atlas(match);room.mapTime=t}
   return
@@ -301,6 +303,12 @@ function frame(t){
  }
  while(dt>0&&!match.end){let h=Math.min(1/30,dt);match.step(h,input);input.jump=false;dt-=h}
  jump=tap=false
- redraw();if(match.end)finish()
+ if(paint||match.end)redraw()
+ if(match.end)finish()
 }
+function frame(){
+ requestAnimationFrame(frame)
+ advance(performance.now(),true)
+}
+setInterval(()=>{if(mode==='running'||match?.online)advance(performance.now(),false)},40)
 requestAnimationFrame(frame)
