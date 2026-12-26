@@ -1,5 +1,5 @@
 import {board} from './flight.js'
-import {Room,roomCode,codeOK} from './rooms.js'
+import {Room,roomCode,codeOK} from './rooms.js?v=301'
 import {guns} from './kit.js'
 import {notes} from './notes.js'
 import {ready,prepare} from './render.js'
@@ -105,7 +105,7 @@ function connect(code){
    menu('FIRST TO 7 KOs','THE HAYLOFT','<small>'+msg+'</small><p class="roomCode">'+session.code.slice(0,5)+' '+session.code.slice(5)+'</p>'+(session.host?'<button class="guide" id="invite">COPY INVITE LINK</button>':'')+list+'<p>Keep this tab open. The match stays live while the menu or map is open.</p>',session.host?(kinds.length>1?'START MATCH':'WAITING FOR FRIENDS'):'READY',()=>session.start(),'LEAVE ROOM',lobby)
    $('primary').disabled=!session.host||kinds.length<2
    if(session.host)$('invite').onclick=async()=>{
-    const link=location.origin+location.pathname+'#room='+session.code
+    const link=location.origin+location.pathname+'?v=301#room='+session.code
     try{await navigator.clipboard.writeText(link);if($('invite'))$('invite').textContent='LINK COPIED!'}
     catch{if($('invite'))$('invite').textContent='SHARE THE CODE ABOVE'}
    }
