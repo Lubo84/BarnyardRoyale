@@ -1,6 +1,6 @@
 import {guns,tints,items} from './kit.js'
 import {route} from './flight.js'
-import {render,mapImage} from './render.js'
+import {render,mapImage,mount} from './render.js?v=310'
 import {height,places,nearest} from './island.js'
 import {clock,LIMIT} from './match.js'
 import {bind,rect,poly,line,oval,shade} from './art.js'
@@ -10,7 +10,7 @@ let W,H,F,hor,cx,cz,cy,u,v,c,screen,game,side,dist
 const project=(x,y,z)=>{let dx=x-cx,dz=z-cz,d=dx*u-dz*v,s=F/max(.05,d);return {x:W/2+(dx*v+dz*u)*s,y:hor+(cy-y-height(x,z))*s,s,d}}
 const sky='#acebff',dark='#101d34',gold='#ffda25'
 export function setup(canvas){
- screen=canvas;c=canvas.getContext('2d',{alpha:false});bind(c)
+ screen=canvas;mount(screen);c=canvas.getContext('2d');bind(c)
 }
 export function resize(){
  W=innerWidth;H=innerHeight;let ratio=min(1.65,devicePixelRatio,Math.sqrt(2400000/(W*H)))
@@ -37,7 +37,7 @@ function storm(){
  }
 }
 export function draw(m,showHud=true){
- game=m
+ game=m;c.clearRect(0,0,W,H)
  const a=m.me
  let cameraYaw=a.yaw+(a.air===1?.82:0)
  u=sin(cameraYaw);v=cos(cameraYaw)
@@ -50,17 +50,17 @@ export function draw(m,showHud=true){
   cy=a.y+height(a.x,a.z)+(ride?6.9:5.25)
  }
  cx=a.x-u*dist+v*side;cz=a.z+v*dist+u*side
- let ratio=min(1.35,devicePixelRatio,Math.sqrt(890000/(W*H)))
- render(m,c,W,H,F,hor,cx,cy,cz,u,v,ratio)
+ render(m,W,H,F,hor,cx,cy,cz,u,v)
  storm()
  if(!a.air)for(let q of m.loot){
+  if(abs(q.x-cx)>95||abs(q.z-cz)>95)continue
   let p=project(q.x,.75,q.z)
   if(p.d<2||p.d>66||p.x<0||p.x>W)continue
   if((q.type===3||p.d<24)&&!m.clear(a,{x:q.x,z:q.z,y:-.52}))continue
   let col=tints[q.type]
   if(q.type===3){let g=shade(0,p.y-12*p.s,0,p.y,'#ffff5500','#ffcc2077');rect(p.x-.38*p.s,p.y-12*p.s,.76*p.s,12*p.s,g)}
   if(p.d>24)continue
-  if(p.d<15&&p.y>H*.43&&abs(p.x-W*.5)<W*.26){
+  if(m.until<=m.t&&p.d<15&&p.y>H*.43&&abs(p.x-W*.5)<W*.26){
    label(items[q.type].toUpperCase(),p.x,p.y+min(p.s*.54,58),14,'white','center',3)
   }
   let size=p.s*.81,g=c.createRadialGradient(p.x,p.y,.33*size,p.x,p.y,size);g.addColorStop(0,col+'58');g.addColorStop(1,col+'00');oval(p.x,p.y,size,size,g)
@@ -148,7 +148,7 @@ function hud(m,a){
   label(msg,-69,-47,17,a.boost>0?'#e08bff':gold);label(m.reload>0?'RELOADING':ammo,-69,-20,22);c.restore()
  }
  if(!small){
-  let t=H-32,txt='WASD  Move     •     Mouse  Aim     •     Click  Fire     •     Space  Jump     •     Q  Build     •     M  Map'
+  let t=H-32,txt='WASD  Move     •     Mouse  Aim     •     Click  Fire     •     Space  Jump     •     Q  Build     •     M  Map     •     P  Pause'
   if(!touch&&W>1200&&!a.air)label(txt,W/2,t,16,'white','center',3)
  }
  let lives=m.t<420?a.respawns:0
@@ -161,7 +161,7 @@ function hud(m,a){
  }
  if(m.online)label(m.actors.filter(q=>q.hp>0).map(q=>'P'+(q.id+1)+'  '+q.kills).join('   '),bx,y,15,cyan,'left',3)
  else label(lives?lives+' REBOOTS   •   '+clock(420-m.t):'FINAL LIFE',bx,y,small?14:17,lives?'#88edff':'#ffdf44','left',3)
- let ty=W>630?top+18:max(145,top+128)
+ let ty=W>630?top+18:max(150,top+140)
  if(W>630){
   rect(W/2-117,ty-17,234,36,outside?'#c92641':ink,8)
   label(clock(LIMIT-m.t),W/2-76,ty,21,gold);label(status,W/2+32,ty,17,'white')
@@ -173,12 +173,16 @@ function hud(m,a){
  if(a.air){
   const riding=a.air===1
   const hint=riding?'CROP HOPPER   •   '+Math.ceil(route(m).remaining)+'s':(a.air===2?'FREEFALL':'GLIDING')+'   •   '+Math.ceil(a.y)+' m'
-  const action=a.air===3?(touch?'STEER WITH LEFT THUMB':'WASD  TO STEER'):(touch?'TAP':'SPACE')+(riding?'  TO SKYDIVE':'  TO OPEN CHUTE')
-  const py=H*(small?.76:.73),pw=min(236,W*.57)
-  rect((W-pw)/2,py-19,pw,56,ink,10)
-  label(hint,W/2,py-3,16,cyan);label(action,W/2,py+20,small?16:20,gold)
+  const gliding=a.air===3,py=H*(gliding?.74:.67)
+  const text=gliding?(touch?'LEFT THUMB TO STEER':'WASD  TO STEER'):hint
+  const w=gliding?176:168
+  rect(W/2-w/2,py-14,w,28,ink,9)
+  label(text,W/2,py+1,16,cyan)
  }else if(m.until>m.t)label(m.note,W*.5,H*.65,small?min(16,W/24):23,gold,'center',4)
- else if(touch&&m.t<4.2)label('Swipe to aim  •  Hold to fire',W*.5,H*.74,15,'white','center',3)
+ else if(m.landedAt!=null&&m.t-m.landedAt<7){
+  const t=touch?'Swipe right side to aim  •  Hold FIRE':document.pointerLockElement?'Move with WASD  •  Click to fire  •  P to pause':'Drag to aim  •  Click or F to fire  •  P to pause'
+  label(t,W*.5,H*.61,small?14:17,'white','center',3)
+ }
  if(m.pin&&!outside){
   let dir=wrap(angle(a,m.pin)-a.yaw)
   let edge=max(0,min(W*.32,W/2-R*2-68,W/2-(touch?245:80))),px=W/2+clamp(dir*1.45,-1,1)*edge

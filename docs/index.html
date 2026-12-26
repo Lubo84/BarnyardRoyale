@@ -9,7 +9,7 @@
 <meta property="og:description" content="Suit up and skydive into a farmyard showdown. Play solo or bring up to three friends.">
 <meta name="theme-color" content="#071539">
 <link rel="preload" as="image" href="./agents.webp">
-<link rel="stylesheet" href="style.css?v=301">
+<link rel="stylesheet" href="style.css?v=310">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -47,8 +47,9 @@
 <button aria-label="Sound" aria-pressed="true" id="sound"><svg><use href="#volume"/></svg></button>
 <button aria-label="Full screen" id="expand"><svg><use href="#full"/></svg></button>
 </div>
+<section id="boarding" hidden role="status"><strong>ALL ABOARD!</strong><span>Starting the Crop Hopper…</span><i></i></section>
 <section id="playfield" hidden>
-<button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></svg></button>
+<button id="pause" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="5"/></svg></button>
 <button id="map" aria-label="Open map" title="Map (M)"></button>
 <button id="switch" aria-label="Switch weapon"></button>
 <button id="drop"></button>
@@ -66,5 +67,5 @@
 <button id="primary" class="action"></button>
 <button id="secondary" class="guide"></button>
 </article></section>
-<script type="module" src="main.js?v=301"></script>
+<script type="module" src="main.js?v=310"></script>
 </body></html>

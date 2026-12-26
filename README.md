@@ -4,6 +4,12 @@
 
 Skydive over nine districts in a solo battle against 39 bots or challenge friends at Tommy’s Ranch. Rounds last up to ten minutes. Choose Hamish, Rocco or Angus and try to keep your suit clean.
 
+## Smoother controls · v3.1
+
+Press **P** or tap **Pause** for the menu. Switch tabs during a solo round to freeze play, then come back to continue automatically. If the browser releases the mouse, click back into the game to aim or use the arrow keys. In friends mode keep the host tab visible.
+
+Choose graphics in **How to Play** or **Pause**. **Auto** adjusts scene detail and resolution while you play. **Fast** favours responsiveness, and **High** prioritises sharpness. Text and control resolution stay independent of the 3D scene. The setting is saved on this device.
+
 ## The Crop Hopper update · v3.0
 
 Ride the flying tractor and its hay wagon. Hit **Space** or tap **Skydive** to jump, then press again to open your patchwork chute. Steer with WASD or the touch stick. The chute opens automatically near the ground.

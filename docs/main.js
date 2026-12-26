@@ -1,16 +1,20 @@
 import {board} from './flight.js'
-import {Room,roomCode,codeOK} from './rooms.js?v=301'
+import {Room,roomCode,codeOK} from './rooms.js?v=310'
 import {guns} from './kit.js'
-import {notes} from './notes.js'
-import {ready,prepare} from './render.js'
+import {notes} from './notes.js?v=310'
+import {ready,prepare,warm,setQuality} from './render.js?v=310'
 import {clock} from './match.js'
 import {Match,names,perks} from './match.js'
-import {setup,resize,draw,atlas,mapTap} from './world.js'
+import {setup,resize,draw,atlas,mapTap} from './world.js?v=310'
 const $=id=>document.getElementById(id)
 let match,mode='home',agent=0,wins=0,sound=true,audio,keys={},last,fire=false,stick=null,look=null,moveX=0,moveY=0,tap=false,jump=false
 let fireId=null,room=null,build=false,slot=null,kitKey=""
 let touch=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0
 document.body.classList.toggle('touch',touch)
+let quality='auto'
+try{quality=localStorage.getItem('barn-quality')||quality}catch{}
+if(!['auto','fast','high'].includes(quality))quality='auto'
+setQuality(quality)
 setup($('game'));resize()
 try{wins=Number(localStorage.getItem('barn-wins'))||0;sound=localStorage.getItem('barn-sound')!=='0'}catch{}
 function refresh(){
@@ -42,15 +46,33 @@ cards.forEach((b,i)=>{
 function resetControls(){build=false;slot=null;fireId=null;fire=jump=tap=false;keys={};look=stick=null;moveX=moveY=0;$('stick').firstElementChild.style.transform='';$('stick').style.cssText=''}
 function state(next){
  mode=next;resetControls()
+ $('boarding').hidden=next!=='boarding'
  $('home').hidden=!['home','guide','friends','waiting','error'].includes(next)
  $('tools').hidden=next!=='home'&&next!=='paused'&&next!=='end'
  $('playfield').hidden=next!=='running'
- $('modal').hidden=['running','home','map'].includes(next);$('back').hidden=next!=='map'
+ $('modal').hidden=['running','home','map','boarding'].includes(next);$('back').hidden=next!=='map'
  if(next!=='running'&&document.pointerLockElement)document.exitPointerLock()
+}
+function qualityPicker(){
+ const bar=document.createElement('fieldset')
+ bar.id='quality';bar.innerHTML='<legend>GRAPHICS</legend>'
+ for(const [id,name] of [['auto','AUTO'],['fast','FAST'],['high','HIGH']]){
+  const b=document.createElement('button')
+  b.textContent=name;b.setAttribute('aria-pressed',id===quality)
+  b.onclick=()=>{
+   quality=id;setQuality(id)
+   try{localStorage.setItem('barn-quality',id)}catch{}
+   for(const child of bar.querySelectorAll('button'))child.setAttribute('aria-pressed',child===b)
+   fx('select')
+  }
+  bar.append(b)
+ }
+ return bar
 }
 function menu(tag,heading,content,primary,go,secondary,back){
  $('primary').disabled=false;$('notes')?.remove();$('modal').querySelector('article').scrollTop=0
  $('eyebrow').textContent=tag;$('heading').textContent=heading;$('info').innerHTML=content
+ if(mode==='paused'||mode==='guide')$('info').prepend(qualityPicker())
  $('primary').textContent=primary;$('primary').onclick=go;$('secondary').textContent=secondary;$('secondary').onclick=back
  if((mode==='paused'&&!match.online)||mode==='end'){
   const button=document.createElement('button')
@@ -105,7 +127,7 @@ function connect(code){
    menu('FIRST TO 7 KOs','THE HAYLOFT','<small>'+msg+'</small><p class="roomCode">'+session.code.slice(0,5)+' '+session.code.slice(5)+'</p>'+(session.host?'<button class="guide" id="invite">COPY INVITE LINK</button>':'')+list+'<p>Keep this tab open. The match stays live while the menu or map is open.</p>',session.host?(kinds.length>1?'START MATCH':'WAITING FOR FRIENDS'):'READY',()=>session.start(),'LEAVE ROOM',lobby)
    $('primary').disabled=!session.host||kinds.length<2
    if(session.host)$('invite').onclick=async()=>{
-    const link=location.origin+location.pathname+'?v=301#room='+session.code
+    const link=location.origin+location.pathname+'?v=310#room='+session.code
     try{await navigator.clipboard.writeText(link);if($('invite'))$('invite').textContent='LINK COPIED!'}
     catch{if($('invite'))$('invite').textContent='SHARE THE CODE ABOVE'}
    }
@@ -128,16 +150,26 @@ function controls(){
 }
 $('guide').onclick=()=>{state('guide');menu('SOLO   /   40 AGENTS','HOW TO PLAY','Jump from the Crop Hopper with Space or tap SKYDIVE. Press again for your chute. Steer to loot and run over it to equip.'+controls()+'<p>Peas fire fast. Pumpkins fire a close spread. Carrots reach far. Milk adds a shield and boots boost speed.</p><p>Outlast 39 bots inside the circle. Reboots end after 7 minutes. At 10 minutes, KOs win, then health and distance to centre.</p>','PLAY SOLO',start,'BACK',lobby)}
 function lock(){
- if(!touch&&$('playfield').requestPointerLock)try{$('playfield').requestPointerLock()?.catch(()=>{})}catch{}
+ if(!touch&&!document.pointerLockElement&&$('playfield').requestPointerLock)try{$('playfield').requestPointerLock()?.catch(()=>{})}catch{}
 }
 function resume(){
- unlock();state('running');last=performance.now();lock();redraw()
+ unlock();state('running');last=performance.now();if(match.me.air!==1)lock();redraw()
 }
-let loaded=false
-ready.then(()=>{loaded=true}).catch(()=>{ $('start').textContent='RETRY LOAD';$('start').onclick=()=>location.reload() })
+// Prepare the deterministic island while the player picks a suit.
+ready.then(()=>{requestAnimationFrame(()=>setTimeout(warm,0))}).catch(loadError)
+function loadError(){
+ state('home');$('start').textContent='RETRY LOAD';$('start').onclick=()=>location.reload()
+}
 function start(){
- if(!loaded){$('start').textContent='LOADING…';ready.then(()=>{$('start').textContent='PLAY SOLO';start()});return}
- match=new Match(agent,fx);board(match);prepare(match);resume();last=performance.now();fx('select')
+ if(mode==='boarding')return
+ unlock();leave();match=null;state('boarding')
+ // Paint the launch feedback before any cold-start work.
+ ready.then(()=>requestAnimationFrame(()=>setTimeout(()=>{
+  if(mode!=='boarding')return
+  try{
+   match=new Match(agent,fx);board(match);prepare(match);resume();last=performance.now();fx('select')
+  }catch(err){console.error(err);loadError()}
+ },0))).catch(loadError)
 }
 $('game').addEventListener('click',e=>{
  if(mode!=='map'||!mapTap(match,e.clientX,e.clientY))return
@@ -150,7 +182,7 @@ function showMap(){
 $('map').onclick=showMap;$('back').onclick=resume
 function pause(){
  if(mode!=='running')return
- state('paused');menu('TOMMY’S BARNYARD ROYALE',match.online?'MATCH LIVE':'PAUSED',controls()+(match.online?'<p>The game continues. '+(room.host?'Leaving ends the room for everyone.':'Return to avoid getting tagged!')+'</p>':''),'RESUME',resume,match.online&&room.host?'END ROOM':'LEAVE MATCH',lobby)
+ state('paused');menu('TOMMY’S BARNYARD ROYALE',match.online?'MATCH LIVE':'PAUSED','<p class="tip">'+(match.me.air===1?'Jump when you spot a good landing.':match.me.air?'Steer towards glowing loot.':'Walk over a weapon to equip it.')+'</p>'+(match.online?'<p>The game continues. '+(room.host?'Leaving ends the room for everyone.':'Return to avoid getting tagged!')+'</p>':''),'RESUME',resume,match.online&&room.host?'END ROOM':'LEAVE MATCH',lobby)
 }
 function finish(){
  if(mode==='end')return
@@ -159,10 +191,21 @@ function finish(){
  menu(match.end.toUpperCase(),match.win?'VICTORY!':'PLACED #'+(match.place||match.alive+1),'<div><b>Agent</b>'+names[agent]+'</div><div><b>Eliminations</b>'+match.kills+'</div><div><b>Time survived</b>'+clock(Math.floor(match.t))+'</div>',match.online?'NEW ROOM':'PLAY AGAIN',match.online?()=>online():start,'CHANGE AGENT',lobby)
 }
 $('start').onclick=start;$('pause').onclick=pause
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
-window.addEventListener('blur',pause)
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&mode==='running')pause()})
+// Focus changes are common with mobile browser chrome, notifications and
+// embedded views. Release held input, but only a deliberate action opens Pause.
+function interrupt(){
+ if(!match)return
+ resetControls();last=performance.now()
+}
+document.addEventListener('visibilitychange',interrupt)
+window.addEventListener('blur',interrupt)
+window.addEventListener('pageshow',interrupt)
+document.addEventListener('pointerlockchange',()=>{
+ if(!document.pointerLockElement&&mode==='running')interrupt()
+})
 window.onkeydown=e=>{
+ if(mode==='boarding')return
+ if(mode==='paused'&&e.code==='Space'&&!e.repeat&&!e.target.closest?.('button')){e.preventDefault();resume();return}
  if(mode==='notes'){if(e.code==='Escape')$('secondary').click();return}
  if(mode==='friends'||mode==='waiting'||mode==='error'){if(e.code==='Escape')lobby();return}
  if(e.repeat)return
@@ -177,7 +220,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyQ')build=true
  if(e.code==='KeyE')slot=-1
  if(/^Digit[1-4]$/.test(e.code))slot=Number(e.code[5])-1
- if(e.code==='Space')jump=true
+ if(e.code==='Space'){jump=true;if(match.me.air===1)lock()}
 }
 window.onkeyup=e=>{keys[e.code]=false}
 document.oncontextmenu=e=>{if(mode!=='notes')e.preventDefault()}
@@ -189,8 +232,9 @@ field.addEventListener('pointerdown',e=>{
  if(mode!=='running'||e.target.closest('#pause,#map'))return
  if(e.pointerType==='touch'&&!touch){touch=true;document.body.classList.add('touch')}
  e.preventDefault()
- if(!document.pointerLockElement)field.setPointerCapture(e.pointerId)
- if(e.target.closest('#drop')){jump=true;return}
+ if(!document.pointerLockElement&&e.pointerType==='touch')field.setPointerCapture(e.pointerId)
+ if(e.target.closest('#drop')){jump=true;lock();return}
+ if(!touch&&!document.pointerLockElement)lock()
  if(e.target.closest('#switch')){slot=-1;return}
  if(e.target.closest('#wall')){build=true;return}
  if(e.target.closest('#leap')){jump=true;return}
@@ -199,6 +243,7 @@ field.addEventListener('pointerdown',e=>{
   $('stick').style.left=e.clientX-58+'px';$('stick').style.top=e.clientY-58+'px'
  }else{
   if(!touch||e.target.closest('#blast')){fire=true;tap=true;fireId=e.pointerId}
+  if(match.me.air===1&&!touch){jump=true;return}
   look={x:e.clientX,id:e.pointerId}
  }
 })
@@ -226,6 +271,8 @@ function redraw(){
   field.classList.toggle('air',!!a.air);field.classList.toggle('ride',a.air===1)
   $('drop').setAttribute('aria-label',a.air===1?'Skydive':'Open chute')
   $('drop').hidden=a.air===3
+  $('drop').innerHTML=(touch?'':'<kbd>SPACE</kbd>')+(a.air===1?'SKYDIVE':'OPEN CHUTE')
+  if(!a.air&&match.landedAt==null)match.landedAt=match.t
   $('switch').innerHTML='<span>'+(touch?'SWAP':'E  SWAP')+'</span>'+guns.map((g,i)=>'<b class="'+(i===a.gun?'on':'')+'" style="'+(a.mags[i]<0?'':i===a.gun?'background:'+g.color:'color:'+g.color)+'" title="'+g.name+'">'+(a.mags[i]<0?'–':(touch?'':(i+1)+' ')+g.name.split(' ')[0].toUpperCase())+'</b>').join('')
  }
  if($('qty').textContent!==String(match.hay))$('qty').textContent=match.hay}
@@ -235,8 +282,9 @@ function frame(t){
  if(mode!=='running'&&!(match?.online&&['paused','map'].includes(mode)))return
  let dt=Math.max(0,(t-last)*.001);last=Math.max(last,t)
  // Don't fast-forward through a suspended tab or lose a tap on a zero-time frame.
- if(dt>1.5&&!match.online){pause();return}
- dt=Math.min(dt,.25)
+ if(document.hidden&&!match.online)return
+ // Discard the excess time from a slow frame instead of simulating a long burst.
+ dt=Math.min(dt,match.online ? .25 : .18)
  if(!dt)return
  const k=name=>keys[name]?1:0
  const input={right:moveX+k('KeyD')-k('KeyA'),forward:moveY+k('KeyW')+k('ArrowUp')-k('KeyS')-k('ArrowDown'),turn:k('ArrowRight')-k('ArrowLeft'),jump,build,slot,fire:!!(fire||tap||keys.KeyF)}

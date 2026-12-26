@@ -4,8 +4,8 @@
 typedef unsigned int U;
 typedef struct {float x,y,z,nx,ny,nz,r,g,b;} Vertex;
 typedef struct {float x,y,d,r,g,b;} P;
-static U buf[1800000],grass[4096*4096],detail[512*512];
-static float depth[1800000];
+static U buf[900000],grass[2048*2048],detail[512*512];
+static float depth[900000];
 static P pts[50000];
 static float X,Y,Z,Ux,V,F,H,half;
 static int W,B;
@@ -47,7 +47,7 @@ static inline void draw(P a,P b,P c,int terrain){
    if(terrain){
     float dist=1.f/d,t=(i-half)/F;
     float wx=X+(Ux+V*t)*dist,wz=Z+(Ux*t-V)*dist;
-    U tex=grass[(((int)(wz*8)+2048)&4095)*4096+(((int)(wx*8)+2048)&4095)];
+    U tex=grass[(((int)(wz*4)+1024)&2047)*2048+(((int)(wx*4)+1024)&2047)];
     float n=1;
     if(dist<48){
       int ii=(int)(wx*75+65536),jj=(int)(wz*75+65536);
@@ -106,7 +106,8 @@ API void mesh(Vertex* vs,int count,U* ix,int len,float x,float y,float z,float c
    P a=pts[ix[i]],b=pts[ix[i+1]],c=pts[ix[i+2]];
    if(a.d<.24f||b.d<.24f||c.d<.24f){if(a.d>=.24f||b.d>=.24f||c.d>=.24f)near(a,b,c,mode==1);continue;}
    a=project(a);b=project(b);c=project(c);
-   if((a.x<0&&b.x<0&&c.x<0)||(a.x>=W&&b.x>=W&&c.x>=W))continue;
+   if((a.x<0&&b.x<0&&c.x<0)||(a.x>=W&&b.x>=W&&c.x>=W)||
+      (a.y<0&&b.y<0&&c.y<0)||(a.y>=B&&b.y>=B&&c.y>=B))continue;
    draw(a,b,c,mode==1);
  }
 }
